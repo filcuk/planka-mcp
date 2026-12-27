@@ -13,6 +13,7 @@ import {
   CommentSchema,
   NotificationSchema,
   UserSchema,
+  ProjectManagerSchema,
   CardLabelSchema,
   AttachmentSchema,
   CardMembershipSchema,
@@ -40,6 +41,13 @@ export const MultiItemResponse = <T extends z.ZodTypeAny>(itemSchema: T) =>
 // Specific response types
 export const UserResponse = SingleItemResponse(UserSchema);
 export const UsersResponse = MultiItemResponse(UserSchema);
+export const ProjectManagerResponse = SingleItemResponse(ProjectManagerSchema);
+export const ProjectManagersIncludedSchema = z
+  .object({
+    projectManagers: z.array(ProjectManagerSchema).optional(),
+    users: z.array(UserSchema).optional(),
+  })
+  .passthrough();
 
 export const ProjectResponse = SingleItemResponse(ProjectSchema);
 export const ProjectsResponse = MultiItemResponse(ProjectSchema);

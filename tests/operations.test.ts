@@ -5,9 +5,10 @@ import {
 } from "../src/schemas/entities.js";
 import { PlankaNotFoundError } from "../src/errors.js";
 
-const { mockGet, mockPost, mockDelete } = vi.hoisted(() => ({
+const { mockGet, mockPost, mockPatch, mockDelete } = vi.hoisted(() => ({
   mockGet: vi.fn(),
   mockPost: vi.fn(),
+  mockPatch: vi.fn(),
   mockDelete: vi.fn(),
 }));
 
@@ -15,7 +16,7 @@ vi.mock("../src/client.js", () => ({
   plankaClient: {
     get: mockGet,
     post: mockPost,
-    patch: vi.fn(),
+    patch: mockPatch,
     delete: mockDelete,
     postForm: vi.fn(),
     getBinary: vi.fn(),
@@ -35,6 +36,8 @@ import {
   createCustomFieldGroup,
 } from "../src/operations/custom-fields.js";
 import { modifyCustomFieldGroupsTool } from "../src/tools/custom-fields.js";
+import { modifyUsersTool } from "../src/tools/users.js";
+import { getProjectManagers } from "../src/operations/project-managers.js";
 
 const listFixture = {
   id: "list-1",
@@ -443,5 +446,96 @@ describe("custom field definition operations", () => {
     });
     expect(result.isError).toBe(true);
     expect(mockPost).not.toHaveBeenCalled();
+  });
+});
+
+const userFixture = (overrides: Record<string, unknown> = {}) => ({
+  id: "u1",
+  name: "Jane",
+  email: "jane@example.com",
+  username: "jane",
+  role: "boardUser",
+  createdAt: "2024-01-01T00:00:00.000Z",
+  ...overrides,
+});
+
+describe("planka_modify_users update", () => {
+  beforeEach(() => {
+    mockPatch.mockReset();
+  });
+
+  it("routes profile and credential fields to their endpoints", async () => {
+    mockPatch.mockResolvedValue({ item: userFixture() });
+
+    const result = await modifyUsersTool.handler({
+      action: "update",
+      userId: "u1",
+      name: "Jane D",
+      email: "jd@example.com",
+      password: "new-secret",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockPatch.mock.calls.map((call) => call[0])).toEqual([
+      "/api/users/u1",
+      "/api/users/u1/email",
+      "/api/users/u1/password",
+    ]);
+    expect(mockPatch).toHaveBeenNthCalledWith(1, "/api/users/u1", { name: "Jane D" });
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.applied).toEqual(["profile", "email", "password"]);
+    expect(result.content[0].text).not.toContain("new-secret");
+  });
+
+  it("reports which changes applied before a credential failure", async () => {
+    mockPatch
+      .mockResolvedValueOnce({ item: userFixture() })
+      .mockRejectedValueOnce(new Error("Invalid current password"));
+
+    const result = await modifyUsersTool.handler({
+      action: "update",
+      userId: "me",
+      name: "Jane D",
+      username: "jdoe",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("Applied before failure: profile");
+    expect(mockPatch).toHaveBeenLastCalledWith("/api/users/me/username", {
+      username: "jdoe",
+    });
+  });
+
+  it("rejects an update with no fields", async () => {
+    const result = await modifyUsersTool.handler({
+      action: "update",
+      userId: "u1",
+      currentPassword: "x",
+    });
+    expect(result.isError).toBe(true);
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("getProjectManagers", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
+
+  it("joins project managers with user names", async () => {
+    mockGet.mockResolvedValue({
+      item: { id: "p1", name: "Project", createdAt: "x" },
+      included: {
+        projectManagers: [{ id: "pm1", projectId: "p1", userId: "u1" }],
+        users: [userFixture()],
+      },
+    });
+
+    const managers = await getProjectManagers("p1");
+
+    expect(mockGet).toHaveBeenCalledWith("/api/projects/p1");
+    expect(managers).toEqual([
+      { projectManagerId: "pm1", userId: "u1", name: "Jane", username: "jane" },
+    ]);
   });
 });

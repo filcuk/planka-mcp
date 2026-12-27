@@ -91,13 +91,26 @@ export const UserSchema = z.object({
   username: z.string().nullable().optional(),
   name: z.string(),
   role: looseEnum(UserRoleSchema).nullable().optional(),
+  phone: z.string().nullable().optional(),
   organization: z.string().nullable().optional(),
+  language: z.string().nullable().optional(),
+  isSsoUser: z.boolean().nullable().optional(),
+  isDefaultAdmin: z.boolean().nullable().optional(),
   isDeactivated: z.boolean().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
+
+export const ProjectManagerSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  userId: z.string(),
+  createdAt: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+export type ProjectManager = z.infer<typeof ProjectManagerSchema>;
 
 // Project schema
 export const ProjectSchema = z.object({

@@ -10,7 +10,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Optimized** for agent workflows: combined operations, sensible defaults
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
-- **48 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
+- **52 tools** covering cards, tasks, labels, comments, lists, notifications, members, users, attachments, custom fields, projects, boards, and discovery
 - Includes example agent rules
 
 ## Setup
@@ -98,10 +98,14 @@ To rotate or revoke a key, use the same user management UI or update the user vi
         "planka_delete_label",
         "planka_delete_list",
         "planka_delete_project",
+        "planka_delete_project_manager",
         "planka_delete_task",
         "planka_delete_task_list",
+        "planka_delete_user",
         "planka_modify_boards",
+        "planka_modify_project_managers",
         "planka_modify_projects",
+        "planka_modify_users",
         "planka_remove_card_labels",
         "planka_remove_card_members"
       ]
@@ -192,6 +196,8 @@ npx planka-mcp-http
 | `planka_delete_project` | Delete an empty project | Blocked |
 | `planka_modify_boards` | Create or update boards (incl. view and card display settings) | Off |
 | `planka_delete_board` | Delete a board and all its contents | Blocked |
+| `planka_modify_project_managers` | List or add project managers on a project | Off |
+| `planka_delete_project_manager` | Remove a project manager | Blocked |
 
 ### Cards
 
@@ -254,6 +260,8 @@ npx planka-mcp-http
 |------|-------------|---------|
 | `planka_get_board_members` | List board members with roles and membership IDs | On |
 | `planka_get_users` | List or search users (admin/project owner), or get one by ID / `me` | On |
+| `planka_modify_users` | Admin: create users; update profile, role, deactivation, email, username, password | Off |
+| `planka_delete_user` | Admin: delete a user account | Blocked |
 | `planka_add_card_members` | Add users to a card | On |
 | `planka_modify_board_members` | Add or update board memberships | On |
 | `planka_remove_card_members` | Remove users from a card | Blocked |

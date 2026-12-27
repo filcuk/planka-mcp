@@ -121,6 +121,20 @@ describe("tool metadata", () => {
     }
   });
 
+  it("user and project manager admin tools are off by default", () => {
+    const expected: Record<string, string> = {
+      planka_modify_users: "modify",
+      planka_delete_user: "delete",
+      planka_modify_project_managers: "modify",
+      planka_delete_project_manager: "delete",
+    };
+    for (const [name, category] of Object.entries(expected)) {
+      const tool = allTools.find((t) => t.name === name);
+      expect(tool?.category, name).toBe(category);
+      expect(tool?.defaultEnabled, name).toBe(false);
+    }
+  });
+
   it("planka_get_users is a default-enabled read tool", () => {
     const tool = allTools.find((t) => t.name === "planka_get_users");
     expect(tool?.category).toBe("read");

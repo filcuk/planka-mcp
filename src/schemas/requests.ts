@@ -9,6 +9,7 @@ import {
   ListTypeSchema,
   StopwatchSchema,
   BoardRoleSchema,
+  UserRoleSchema,
 } from "./entities.js";
 
 // Card requests
@@ -440,3 +441,34 @@ export const UpdateBoardSchema = z.object({
   isSubscribed: z.boolean().optional(),
 });
 export type UpdateBoardInput = z.input<typeof UpdateBoardSchema>;
+
+// User management requests (admin)
+export const CreateUserSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  role: UserRoleSchema,
+  name: z.string().min(1).max(128),
+  username: z.string().min(3).max(16).optional(),
+  phone: z.string().max(128).optional(),
+  organization: z.string().max(128).optional(),
+  language: z.string().optional(),
+});
+export type CreateUserInput = z.input<typeof CreateUserSchema>;
+
+export const UpdateUserProfileSchema = z.object({
+  name: z.string().min(1).max(128).optional(),
+  role: UserRoleSchema.optional(),
+  phone: z.string().max(128).nullable().optional(),
+  organization: z.string().max(128).nullable().optional(),
+  language: z.string().nullable().optional(),
+  isDeactivated: z.boolean().optional(),
+});
+export type UpdateUserProfileInput = z.input<typeof UpdateUserProfileSchema>;
+
+export const UpdateUserCredentialsSchema = z.object({
+  email: z.string().email().optional(),
+  username: z.string().min(3).max(16).nullable().optional(),
+  password: z.string().min(1).optional(),
+  currentPassword: z.string().optional(),
+});
+export type UpdateUserCredentialsInput = z.input<typeof UpdateUserCredentialsSchema>;

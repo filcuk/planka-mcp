@@ -15,6 +15,7 @@ import { customFieldTools } from "./custom-fields.js";
 import { discoveryTools } from "./discovery.js";
 import { boardMembershipTools } from "./board-memberships.js";
 import { projectBoardTools } from "./projects-boards.js";
+import { projectManagerTools } from "./project-managers.js";
 import type { Tool, ToolCategory } from "./types.js";
 import {
   getDeleteToolBlockMessage,
@@ -29,6 +30,7 @@ export type { Tool, ToolCategory };
 export const allTools: Tool[] = [
   ...navigationTools,
   ...projectBoardTools,
+  ...projectManagerTools,
   ...cardTools,
   ...taskTools,
   ...labelTools,
@@ -83,6 +85,7 @@ export function resolveToolCall(name: string):
 // Re-export individual tool groups
 export { navigationTools } from "./navigation.js";
 export { projectBoardTools } from "./projects-boards.js";
+export { projectManagerTools } from "./project-managers.js";
 export { cardTools } from "./cards.js";
 export { taskTools } from "./tasks.js";
 export { labelTools } from "./labels.js";
