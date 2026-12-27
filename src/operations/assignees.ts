@@ -40,7 +40,8 @@ export function needsMemberLookup(specs: TaskSpec[]): boolean {
  */
 export function resolveTaskSpecs(
   specs: TaskSpec[],
-  members: MentionCandidate[] | undefined
+  members: MentionCandidate[] | undefined,
+  nothingCreated = "no tasks were created"
 ): { tasks: ResolvedTaskInput[] } | { error: string } {
   const tasks: ResolvedTaskInput[] = [];
   const problems: string[] = [];
@@ -64,7 +65,7 @@ export function resolveTaskSpecs(
   if (problems.length > 0) {
     return {
       error:
-        `Could not resolve task assignees (no tasks were created): ${problems.join("; ")}. ` +
+        `Could not resolve task assignees (${nothingCreated}): ${problems.join("; ")}. ` +
         `Board members: ${describeMembers(members ?? [])}`,
     };
   }

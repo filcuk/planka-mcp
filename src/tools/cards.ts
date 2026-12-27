@@ -35,6 +35,16 @@ function handleError(error: unknown) {
   throw error;
 }
 
+const POSITION_GAP = 65536;
+
+/** Position that places a new card after the list's last card. */
+export function endOfListPosition(board: BoardDetails, listId: string): number {
+  const positions = board.cards
+    .filter((card) => card.listId === listId)
+    .map((card) => card.position);
+  return positions.length > 0 ? Math.max(...positions) + POSITION_GAP : POSITION_GAP;
+}
+
 export const createCardTool = defineTool("modify", {
   name: "planka_create_card",
   description:
@@ -95,11 +105,13 @@ export const createCardTool = defineTool("modify", {
     try {
       const taskSpecs = params.tasks ?? [];
       const labelRefs = params.labelIds ?? [];
+      // The board is needed to append the card at the end of the list and to
+      // resolve names. Resolve before creating anything, so bad input creates nothing.
       const needsBoard =
+        params.position === undefined ||
         needsMemberLookup(taskSpecs) ||
         labelRefs.some((ref) => !looksLikePlankaId(ref));
 
-      // Resolve names before creating anything, so bad input creates nothing.
       let board: BoardDetails | undefined;
       if (needsBoard) {
         const list = await getList(params.listId);
@@ -108,7 +120,8 @@ export const createCardTool = defineTool("modify", {
 
       const resolvedTasks = resolveTaskSpecs(
         taskSpecs,
-        board ? membersFromBoard(board) : undefined
+        board ? membersFromBoard(board) : undefined,
+        "no card or tasks were created"
       );
       if ("error" in resolvedTasks) {
         return {
@@ -134,12 +147,15 @@ export const createCardTool = defineTool("modify", {
         labelIds = resolved.labelIds;
       }
 
+      const position =
+        params.position ?? (board ? endOfListPosition(board, params.listId) : undefined);
+
       const card = await createCard({
         listId: params.listId,
         name: params.name,
         type: params.type,
         description: params.description,
-        position: params.position,
+        position,
         dueDate: params.dueDate,
       });
 

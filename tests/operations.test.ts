@@ -872,12 +872,49 @@ describe("planka_create_card labels and assignees", () => {
     mockPost.mockReset();
   });
 
-  const routeGets = (labels: Array<Record<string, unknown>>) =>
+  const routeGets = (
+    labels: Array<Record<string, unknown>>,
+    cards: Array<Record<string, unknown>> = []
+  ) =>
     mockGet.mockImplementation(async (path: string) => {
       if (path === "/api/lists/list-1") return { item: listFixture };
-      if (path === "/api/boards/board-1") return boardWith(labels);
+      if (path === "/api/boards/board-1") {
+        const board = boardWith(labels);
+        return { ...board, included: { ...board.included, cards } };
+      }
       throw new Error(`unexpected GET ${path}`);
     });
+
+  it("appends the card after the list's last card by default", async () => {
+    routeGets(
+      [],
+      [
+        cardFixture("c1", "First", 65536),
+        cardFixture("c2", "Second", 131072),
+        { ...cardFixture("c3", "Other list", 999999), listId: "list-2" },
+      ]
+    );
+    mockPost.mockResolvedValue({ item: cardFixture("c9", "New", 196608) });
+
+    await createCardTool.handler({ listId: "list-1", name: "New" });
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/api/lists/list-1/cards",
+      expect.objectContaining({ position: 196608 })
+    );
+  });
+
+  it("keeps an explicit position without fetching the board", async () => {
+    mockPost.mockResolvedValue({ item: cardFixture("c9", "New", 10) });
+
+    await createCardTool.handler({ listId: "list-1", name: "New", position: 10, labelIds: ["123"] });
+
+    expect(mockGet).not.toHaveBeenCalled();
+    expect(mockPost).toHaveBeenCalledWith(
+      "/api/lists/list-1/cards",
+      expect.objectContaining({ position: 10 })
+    );
+  });
 
   it("refuses unknown assignees before creating the card", async () => {
     routeGets([]);
@@ -889,6 +926,7 @@ describe("planka_create_card labels and assignees", () => {
     });
 
     expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("no card or tasks were created");
     expect(mockPost).not.toHaveBeenCalled();
   });
 
@@ -929,7 +967,7 @@ describe("planka_create_card labels and assignees", () => {
   });
 
   it("hints at board labels when the card has none", async () => {
-    mockGet.mockResolvedValue(boardWith([boardLabel("l1", "Bug", 65536)]));
+    routeGets([boardLabel("l1", "Bug", 65536)]);
     mockPost.mockResolvedValue({ item: cardFixture("c9", "New", 65536) });
 
     const result = await createCardTool.handler({ listId: "list-1", name: "New" });
@@ -939,7 +977,7 @@ describe("planka_create_card labels and assignees", () => {
   });
 
   it("does not hint when the board has no labels", async () => {
-    mockGet.mockResolvedValue(boardWith([]));
+    routeGets([]);
     mockPost.mockResolvedValue({ item: cardFixture("c9", "New", 65536) });
 
     const result = await createCardTool.handler({ listId: "list-1", name: "New" });
