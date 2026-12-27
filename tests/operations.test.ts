@@ -29,7 +29,8 @@ import { removeCardLabelsTool } from "../src/tools/labels.js";
 import { removeCardMembersTool } from "../src/tools/memberships.js";
 import { sortList, moveListCards } from "../src/operations/lists.js";
 import { modifyListsTool } from "../src/tools/lists.js";
-import { duplicateCard } from "../src/operations/cards.js";
+import { duplicateCard, getCardView } from "../src/operations/cards.js";
+import { formatCardDetails } from "../src/lib/format-card.js";
 import { markCardNotificationsRead } from "../src/operations/notifications.js";
 import {
   createCustomField,
@@ -641,5 +642,63 @@ describe("admin tool errors", () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("requires an admin account");
+  });
+});
+
+describe("getCardView custom field names", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
+
+  it("names values from board-wide groups using board definitions", async () => {
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === "/api/cards/c1") {
+        return {
+          item: cardFixture("c1", "Card", 65536),
+          included: {
+            customFieldValues: [
+              {
+                id: "v1",
+                cardId: "c1",
+                customFieldGroupId: "g1",
+                customFieldId: "f1",
+                content: "5",
+                createdAt: "x",
+              },
+            ],
+          },
+        };
+      }
+      if (path.startsWith("/api/cards/c1/comments")) {
+        return { items: [], included: { users: [] } };
+      }
+      if (path === "/api/boards/board-1") {
+        return {
+          item: { id: "board-1", projectId: "p1", name: "Board", position: 1, createdAt: "x" },
+          included: {
+            customFieldGroups: [
+              {
+                id: "g1",
+                boardId: "board-1",
+                cardId: null,
+                baseCustomFieldGroupId: null,
+                position: 65536,
+                name: "Group",
+                createdAt: "x",
+              },
+            ],
+            customFields: [
+              { id: "f1", customFieldGroupId: "g1", position: 65536, name: "Points", createdAt: "x" },
+            ],
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+
+    const view = await getCardView("c1");
+    const formatted = formatCardDetails(view) as { customFields: Array<{ name: string }> };
+
+    expect(formatted.customFields.map((field) => field.name)).toEqual(["Points"]);
   });
 });
