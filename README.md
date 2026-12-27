@@ -185,9 +185,9 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_modify_projects` | Create or update projects | Off |
+| `planka_modify_projects` | Create or update projects (incl. favorite, background, owner) | Off |
 | `planka_delete_project` | Delete an empty project | Blocked |
-| `planka_modify_boards` | Create or update boards | Off |
+| `planka_modify_boards` | Create or update boards (incl. view and card display settings) | Off |
 | `planka_delete_board` | Delete a board and all its contents | Blocked |
 
 ### Cards
@@ -215,7 +215,7 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_modify_labels` | Create or update board labels | On |
+| `planka_modify_labels` | Create or update board labels (name, color, position) | On |
 | `planka_add_card_labels` | Add labels to a card | On |
 | `planka_delete_label` | Delete a board label | Blocked |
 | `planka_remove_card_labels` | Remove labels from a card | Blocked |

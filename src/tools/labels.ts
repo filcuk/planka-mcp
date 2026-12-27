@@ -52,6 +52,11 @@ export const modifyLabelsTool = defineTool("modify", {
         type: "string",
         description: `Label color. Valid colors: ${validColors}`,
       },
+      position: {
+        type: "number",
+        description:
+          "Label position on the board (lower comes first; labels are typically spaced by 65536)",
+      },
     },
     required: ["action"],
   },
@@ -61,6 +66,7 @@ export const modifyLabelsTool = defineTool("modify", {
     labelId?: string;
     name?: string;
     color?: string;
+    position?: number;
   }) => {
     try {
       if (params.action === "create") {
@@ -115,6 +121,7 @@ export const modifyLabelsTool = defineTool("modify", {
           boardId: params.boardId,
           name: params.name,
           color: colorParse.data,
+          position: params.position,
         });
 
         return {
@@ -128,6 +135,7 @@ export const modifyLabelsTool = defineTool("modify", {
                     id: label.id,
                     name: label.name,
                     color: label.color,
+                    position: label.position,
                   },
                 },
                 null,
@@ -152,6 +160,7 @@ export const modifyLabelsTool = defineTool("modify", {
 
       const updates: Record<string, unknown> = {};
       if (params.name !== undefined) updates.name = params.name;
+      if (params.position !== undefined) updates.position = params.position;
       if (params.color !== undefined) {
         const colorParse = LabelColorSchema.safeParse(params.color);
         if (!colorParse.success) {
@@ -181,6 +190,7 @@ export const modifyLabelsTool = defineTool("modify", {
                   id: label.id,
                   name: label.name,
                   color: label.color,
+                  position: label.position,
                 },
               },
               null,

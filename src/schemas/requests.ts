@@ -285,10 +285,44 @@ export const CreateProjectSchema = z.object({
 });
 export type CreateProjectInput = z.input<typeof CreateProjectSchema>;
 
+export const ProjectBackgroundTypeSchema = z.enum(["gradient", "image"]);
+
+export const ProjectBackgroundGradientSchema = z.enum([
+  "old-lime",
+  "ocean-dive",
+  "tzepesch-style",
+  "jungle-mesh",
+  "strawberry-dust",
+  "purple-rose",
+  "sun-scream",
+  "warm-rust",
+  "sky-change",
+  "green-eyes",
+  "blue-xchange",
+  "blood-orange",
+  "sour-peel",
+  "green-ninja",
+  "algae-green",
+  "coral-reef",
+  "steel-grey",
+  "heat-waves",
+  "velvet-lounge",
+  "purple-rain",
+  "blue-steel",
+  "blueish-curve",
+  "prism-light",
+  "green-mist",
+  "red-curtain",
+]);
+
 export const UpdateProjectSchema = z.object({
   name: z.string().min(1).max(128).optional(),
   description: z.string().max(1024).nullable().optional(),
   isHidden: z.boolean().optional(),
+  isFavorite: z.boolean().optional(),
+  backgroundType: ProjectBackgroundTypeSchema.nullable().optional(),
+  backgroundGradient: ProjectBackgroundGradientSchema.nullable().optional(),
+  ownerProjectManagerId: z.string().nullable().optional(),
 });
 export type UpdateProjectInput = z.input<typeof UpdateProjectSchema>;
 

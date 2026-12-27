@@ -9,6 +9,10 @@ import {
   CreateFileAttachmentSchema,
   UpdateAttachmentSchema,
   DownloadAttachmentSchema,
+  CreateLabelSchema,
+  UpdateLabelSchema,
+  UpdateBoardSchema,
+  UpdateProjectSchema,
 } from "../src/schemas/requests.js";
 import {
   BoardMembershipSchema,
@@ -132,6 +136,61 @@ describe("UpdateListSchema", () => {
   it("accepts list type updates", () => {
     const parsed = UpdateListSchema.parse({ type: "closed" });
     expect(parsed.type).toBe("closed");
+  });
+});
+
+describe("label position", () => {
+  it("defaults create position to 65536", () => {
+    const parsed = CreateLabelSchema.parse({
+      boardId: "board-1",
+      name: "Bug",
+      color: "berry-red",
+    });
+    expect(parsed.position).toBe(65536);
+  });
+
+  it("accepts position on update", () => {
+    const parsed = UpdateLabelSchema.parse({ position: 131072 });
+    expect(parsed.position).toBe(131072);
+  });
+});
+
+describe("UpdateBoardSchema", () => {
+  it("accepts board display settings", () => {
+    const parsed = UpdateBoardSchema.parse({
+      limitCardTypesToDefaultOne: true,
+      alwaysDisplayCardCreator: false,
+      expandTaskListsByDefault: true,
+    });
+    expect(parsed).toEqual({
+      limitCardTypesToDefaultOne: true,
+      alwaysDisplayCardCreator: false,
+      expandTaskListsByDefault: true,
+    });
+  });
+});
+
+describe("UpdateProjectSchema", () => {
+  it("accepts favorite, background, and owner settings", () => {
+    const parsed = UpdateProjectSchema.parse({
+      isFavorite: true,
+      backgroundType: "gradient",
+      backgroundGradient: "ocean-dive",
+      ownerProjectManagerId: "pm-1",
+    });
+    expect(parsed.backgroundGradient).toBe("ocean-dive");
+    expect(parsed.isFavorite).toBe(true);
+  });
+
+  it("allows clearing the background with null", () => {
+    const parsed = UpdateProjectSchema.parse({ backgroundType: null });
+    expect(parsed.backgroundType).toBeNull();
+  });
+
+  it("rejects unknown gradients", () => {
+    expect(() =>
+      UpdateProjectSchema.parse({ backgroundGradient: "neon-pink" })
+    ).toThrow();
   });
 });
 
