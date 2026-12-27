@@ -217,3 +217,54 @@ export function extractMentions(
   }
   return [...seen.values()];
 }
+
+/** PLANKA IDs are numeric snowflake strings. */
+export function looksLikePlankaId(value: string): boolean {
+  return /^\d+$/.test(value.trim());
+}
+
+export type MemberMatch =
+  | { status: "matched"; member: MentionCandidate }
+  | { status: "ambiguous"; candidates: MentionCandidate[] }
+  | { status: "unknown" };
+
+/**
+ * Match a person reference against board members. Accepts a user ID,
+ * `@[label](userId)` markup, `@username` / `username`, or a full name
+ * (all case-insensitive).
+ */
+export function matchMember(
+  ref: string,
+  members: MentionCandidate[]
+): MemberMatch {
+  const trimmed = ref.trim();
+  const markup = trimmed.match(/^@\[[^\]\n]*\]\(([^)\n]*)\)$/);
+  const id = markup?.[1] ?? trimmed;
+
+  const byId = members.find((member) => member.id === id);
+  if (byId) return { status: "matched", member: byId };
+
+  const key = trimmed.replace(/^@/, "").toLowerCase();
+  if (!key) return { status: "unknown" };
+
+  const byUsername = members.filter(
+    (member) => member.username?.toLowerCase() === key
+  );
+  if (byUsername.length === 1) return { status: "matched", member: byUsername[0] };
+
+  const byName = members.filter((member) => member.name.toLowerCase() === key);
+  if (byName.length === 1) return { status: "matched", member: byName[0] };
+  if (byName.length > 1) return { status: "ambiguous", candidates: byName };
+
+  return { status: "unknown" };
+}
+
+/** "Filip Kraus (@filip), Ana" — used in error messages. */
+export function describeMembers(members: MentionCandidate[]): string {
+  if (members.length === 0) return "(no board members)";
+  return members
+    .map((member) =>
+      member.username ? `${member.name} (@${member.username})` : member.name
+    )
+    .join(", ");
+}

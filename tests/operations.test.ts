@@ -32,6 +32,9 @@ import { modifyListsTool } from "../src/tools/lists.js";
 import { duplicateCard, getCardView } from "../src/operations/cards.js";
 import { formatCardDetails } from "../src/lib/format-card.js";
 import { addCommentTool } from "../src/tools/comments.js";
+import { createLabel } from "../src/operations/labels.js";
+import { createTasks } from "../src/operations/tasks.js";
+import { createCardTool } from "../src/tools/cards.js";
 import { markCardNotificationsRead } from "../src/operations/notifications.js";
 import {
   createCustomField,
@@ -770,5 +773,177 @@ describe("planka_add_comment mentions", () => {
       { userId: "u1", username: "filip", name: "Filip Kraus" },
     ]);
     expect(payload.unresolvedMentions).toEqual(["@nobody"]);
+  });
+});
+
+const boardWith = (labels: Array<Record<string, unknown>>) => ({
+  item: { id: "board-1", projectId: "p1", name: "Board", position: 1, createdAt: "x" },
+  included: {
+    labels,
+    users: [{ id: "u1", name: "Filip Kraus", username: "filip", createdAt: "x" }],
+    boardMemberships: [
+      { id: "bm1", boardId: "board-1", userId: "u1", role: "editor", canComment: null, createdAt: "x" },
+    ],
+  },
+});
+
+const boardLabel = (id: string, name: string, position: number) => ({
+  id,
+  boardId: "board-1",
+  name,
+  color: "berry-red",
+  position,
+  createdAt: "x",
+});
+
+describe("createLabel ordering and duplicates", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPost.mockReset();
+  });
+
+  it("appends after the last label when no position is given", async () => {
+    mockGet.mockResolvedValue(boardWith([boardLabel("l1", "Bug", 65536), boardLabel("l2", "Docs", 131072)]));
+    mockPost.mockResolvedValue({ item: boardLabel("l3", "Feature", 196608) });
+
+    const result = await createLabel({ boardId: "board-1", name: "Feature", color: "berry-red" });
+
+    expect(mockPost).toHaveBeenCalledWith("/api/boards/board-1/labels", {
+      name: "Feature",
+      color: "berry-red",
+      position: 196608,
+    });
+    expect(result.existing).toBe(false);
+  });
+
+  it("returns an existing near-duplicate without creating", async () => {
+    mockGet.mockResolvedValue(boardWith([boardLabel("l1", "Bug", 65536)]));
+
+    const result = await createLabel({ boardId: "board-1", name: "bug!", color: "berry-red" });
+
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ existing: true, label: { id: "l1" } });
+  });
+});
+
+const taskFixture = (id: string, name: string, assigneeUserId: string | null = null) => ({
+  id,
+  taskListId: "tl1",
+  linkedCardId: null,
+  assigneeUserId,
+  position: 65536,
+  name,
+  isCompleted: false,
+  createdAt: "x",
+  updatedAt: null,
+});
+
+describe("createTasks assignees", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPost.mockReset();
+    mockPatch.mockReset();
+  });
+
+  it("patches the assignee only for tasks that have one", async () => {
+    mockGet.mockResolvedValue({
+      item: cardFixture("c1", "Card", 65536),
+      included: { taskLists: [{ id: "tl1", cardId: "c1", position: 1, name: "Tasks", createdAt: "x" }] },
+    });
+    mockPost
+      .mockResolvedValueOnce({ item: taskFixture("t1", "One") })
+      .mockResolvedValueOnce({ item: taskFixture("t2", "Two") });
+    mockPatch.mockResolvedValue({ item: taskFixture("t2", "Two", "u1") });
+
+    const tasks = await createTasks({
+      cardId: "c1",
+      tasks: [{ name: "One" }, { name: "Two", assigneeUserId: "u1" }],
+    });
+
+    expect(mockPatch).toHaveBeenCalledTimes(1);
+    expect(mockPatch).toHaveBeenCalledWith("/api/tasks/t2", { assigneeUserId: "u1" });
+    expect(tasks.map((task) => task.assigneeUserId)).toEqual([null, "u1"]);
+  });
+});
+
+describe("planka_create_card labels and assignees", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPost.mockReset();
+  });
+
+  const routeGets = (labels: Array<Record<string, unknown>>) =>
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === "/api/lists/list-1") return { item: listFixture };
+      if (path === "/api/boards/board-1") return boardWith(labels);
+      throw new Error(`unexpected GET ${path}`);
+    });
+
+  it("refuses unknown assignees before creating the card", async () => {
+    routeGets([]);
+
+    const result = await createCardTool.handler({
+      listId: "list-1",
+      name: "New",
+      tasks: [{ name: "Ship", assignee: "@nobody" }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("refuses unknown label names before creating the card", async () => {
+    routeGets([boardLabel("l1", "Bug", 65536)]);
+
+    const result = await createCardTool.handler({
+      listId: "list-1",
+      name: "New",
+      labelIds: ["nope"],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("Board labels: Bug");
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("attaches labels by name", async () => {
+    routeGets([boardLabel("l1", "Bug", 65536)]);
+    mockPost.mockImplementation(async (path: string) => {
+      if (path === "/api/lists/list-1/cards") return { item: cardFixture("c9", "New", 65536) };
+      if (path === "/api/cards/c9/card-labels") {
+        return { item: { id: "cl1", cardId: "c9", labelId: "l1", createdAt: "x" } };
+      }
+      throw new Error(`unexpected POST ${path}`);
+    });
+
+    const result = await createCardTool.handler({
+      listId: "list-1",
+      name: "New",
+      labelIds: ["bug"],
+    });
+
+    expect(mockPost).toHaveBeenCalledWith("/api/cards/c9/card-labels", { labelId: "l1" });
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.labelsAttached).toBe(1);
+    expect(payload.hint).toBeUndefined();
+  });
+
+  it("hints at board labels when the card has none", async () => {
+    mockGet.mockResolvedValue(boardWith([boardLabel("l1", "Bug", 65536)]));
+    mockPost.mockResolvedValue({ item: cardFixture("c9", "New", 65536) });
+
+    const result = await createCardTool.handler({ listId: "list-1", name: "New" });
+
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.hint).toContain("Board labels: Bug");
+  });
+
+  it("does not hint when the board has no labels", async () => {
+    mockGet.mockResolvedValue(boardWith([]));
+    mockPost.mockResolvedValue({ item: cardFixture("c9", "New", 65536) });
+
+    const result = await createCardTool.handler({ listId: "list-1", name: "New" });
+
+    expect(JSON.parse(result.content[0].text).hint).toBeUndefined();
   });
 });

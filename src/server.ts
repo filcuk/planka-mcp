@@ -21,6 +21,8 @@ export const SERVER_INSTRUCTIONS = [
   "PLANKA kanban server. Working conventions:",
   "- Notifications: at the start of Planka work, and whenever a tool result says there are unread Planka notifications, call planka_get_notifications. Act on mentions and comments (reply on the card with planka_add_comment where a reply is expected), then call planka_mark_notifications_read.",
   "- Mentions: to tag someone, write @username or @Full Name in a comment; planka_add_comment converts it into a real PLANKA mention. Only board members can be mentioned; find them with planka_get_board_members.",
+  "- Tasks: when a specific person must action a task, set its assignee (planka_create_tasks / planka_create_card accept { name, assignee: \"@username\" }; planka_update_task accepts assignee).",
+  "- Labels: label new cards with the board's existing labels (planka_create_card and planka_add_card_labels accept label names). Reuse labels instead of creating near-duplicates; new labels are appended after the last one.",
 ].join("\n");
 
 /**

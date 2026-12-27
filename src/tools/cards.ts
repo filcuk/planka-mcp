@@ -12,6 +12,16 @@ import {
 import { createTasks } from "../operations/tasks.js";
 import { addLabelToCard } from "../operations/labels.js";
 import { formatCardDetails } from "../lib/format-card.js";
+import { getBoard, BoardDetails, membersFromBoard } from "../operations/boards.js";
+import { getList } from "../operations/lists.js";
+import {
+  needsMemberLookup,
+  resolveTaskSpecs,
+  TaskSpec,
+} from "../operations/assignees.js";
+import { describeLabels, resolveLabelRefs } from "../lib/labels.js";
+import { looksLikePlankaId } from "../lib/mentions.js";
+import { findUnassigned, TASK_SPEC_ITEM_SCHEMA } from "./tasks.js";
 import { PlankaError } from "../errors.js";
 import { defineTool } from "./types.js";
 
@@ -28,7 +38,7 @@ function handleError(error: unknown) {
 export const createCardTool = defineTool("modify", {
   name: "planka_create_card",
   description:
-    "Create a new card on a board. Optionally add tasks (checklist items) at the same time.",
+    "Create a new card on a board. Label it with the board's existing labels (IDs or names) and optionally add tasks; give a task an assignee when a specific person must action it.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -55,8 +65,9 @@ export const createCardTool = defineTool("modify", {
       },
       tasks: {
         type: "array",
-        items: { type: "string" },
-        description: "Optional: Task names to add as a checklist",
+        items: TASK_SPEC_ITEM_SCHEMA,
+        description:
+          "Optional: tasks to add as a checklist (names, or { name, assignee } objects)",
       },
       dueDate: {
         type: "string",
@@ -65,7 +76,8 @@ export const createCardTool = defineTool("modify", {
       labelIds: {
         type: "array",
         items: { type: "string" },
-        description: "Optional: Label IDs to attach",
+        description:
+          "Label IDs or names to attach (names match case-insensitively; see planka_get_board for the board's labels)",
       },
     },
     required: ["listId", "name"],
@@ -76,11 +88,52 @@ export const createCardTool = defineTool("modify", {
     type?: "project" | "story";
     description?: string;
     position?: number;
-    tasks?: string[];
+    tasks?: TaskSpec[];
     dueDate?: string;
     labelIds?: string[];
   }) => {
     try {
+      const taskSpecs = params.tasks ?? [];
+      const labelRefs = params.labelIds ?? [];
+      const needsBoard =
+        needsMemberLookup(taskSpecs) ||
+        labelRefs.some((ref) => !looksLikePlankaId(ref));
+
+      // Resolve names before creating anything, so bad input creates nothing.
+      let board: BoardDetails | undefined;
+      if (needsBoard) {
+        const list = await getList(params.listId);
+        board = await getBoard(list.boardId);
+      }
+
+      const resolvedTasks = resolveTaskSpecs(
+        taskSpecs,
+        board ? membersFromBoard(board) : undefined
+      );
+      if ("error" in resolvedTasks) {
+        return {
+          content: [{ type: "text" as const, text: `Error: ${resolvedTasks.error}` }],
+          isError: true,
+        };
+      }
+
+      let labelIds = labelRefs;
+      if (board) {
+        const resolved = resolveLabelRefs(labelRefs, board.labels);
+        if (resolved.unknown.length > 0) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Error: Unknown labels: ${resolved.unknown.join(", ")} (no card was created). Board labels: ${describeLabels(board.labels)}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        labelIds = resolved.labelIds;
+      }
+
       const card = await createCard({
         listId: params.listId,
         name: params.name,
@@ -92,13 +145,15 @@ export const createCardTool = defineTool("modify", {
 
       let tasksCreated = 0;
       let taskError: string | undefined;
-      if (params.tasks && params.tasks.length > 0) {
+      let unassigned: string[] = [];
+      if (resolvedTasks.tasks.length > 0) {
         try {
           const tasks = await createTasks({
             cardId: card.id,
-            tasks: params.tasks.map((name) => ({ name })),
+            tasks: resolvedTasks.tasks,
           });
           tasksCreated = tasks.length;
+          unassigned = findUnassigned(resolvedTasks.tasks, tasks);
         } catch (error) {
           taskError = error instanceof Error ? error.message : String(error);
         }
@@ -106,14 +161,26 @@ export const createCardTool = defineTool("modify", {
 
       let labelsAttached = 0;
       const labelErrors: string[] = [];
-      if (params.labelIds && params.labelIds.length > 0) {
-        for (const labelId of params.labelIds) {
+      if (labelIds.length > 0) {
+        for (const labelId of labelIds) {
           try {
             await addLabelToCard({ cardId: card.id, labelId });
             labelsAttached++;
           } catch {
             labelErrors.push(labelId);
           }
+        }
+      }
+
+      let labelHint: string | undefined;
+      if (labelIds.length === 0) {
+        try {
+          const boardLabels = (board ?? (await getBoard(card.boardId))).labels;
+          if (boardLabels.length > 0) {
+            labelHint = `No labels set. Board labels: ${describeLabels(boardLabels)}. Add relevant ones with planka_add_card_labels.`;
+          }
+        } catch {
+          // The hint is best-effort; the card was created successfully.
         }
       }
 
@@ -134,7 +201,9 @@ export const createCardTool = defineTool("modify", {
                 tasksCreated,
                 labelsAttached,
                 ...(taskError && { taskError }),
+                ...(unassigned.length > 0 && { assignmentFailed: unassigned }),
                 ...(labelErrors.length > 0 && { labelErrors }),
+                ...(labelHint && { hint: labelHint }),
               },
               null,
               2

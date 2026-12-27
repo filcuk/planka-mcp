@@ -90,8 +90,18 @@ export async function createTasks(input: BatchCreateTasksInput): Promise<Task[]>
       }
     );
 
-    const parsed = TaskResponse.parse(response);
-    tasks.push(parsed.item);
+    let task = TaskResponse.parse(response).item;
+    if (taskInput.assigneeUserId) {
+      try {
+        const assigned = await plankaClient.patch<unknown>(`/api/tasks/${task.id}`, {
+          assigneeUserId: taskInput.assigneeUserId,
+        });
+        task = TaskResponse.parse(assigned).item;
+      } catch {
+        // Keep the created task; callers detect the missing assignee.
+      }
+    }
+    tasks.push(task);
     position += 65536;
   }
 

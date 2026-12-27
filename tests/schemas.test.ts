@@ -152,13 +152,13 @@ describe("UpdateListSchema", () => {
 });
 
 describe("label position", () => {
-  it("defaults create position to 65536", () => {
+  it("leaves create position unset so the label can be appended", () => {
     const parsed = CreateLabelSchema.parse({
       boardId: "board-1",
       name: "Bug",
       color: "berry-red",
     });
-    expect(parsed.position).toBe(65536);
+    expect(parsed.position).toBeUndefined();
   });
 
   it("accepts position on update", () => {

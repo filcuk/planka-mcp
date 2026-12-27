@@ -74,6 +74,8 @@ export const BatchCreateTasksSchema = z.object({
     z.object({
       name: z.string().min(1),
       position: z.number().optional(),
+      // Not accepted by POST /task-lists/:id/tasks; applied with a follow-up PATCH.
+      assigneeUserId: z.string().optional(),
     })
   ),
 });
@@ -99,7 +101,8 @@ export const CreateLabelSchema = z.object({
   boardId: z.string(),
   name: z.string().min(1, "Label name required"),
   color: LabelColorSchema,
-  position: z.number().optional().default(65536),
+  // Omitted -> appended after the board's last label.
+  position: z.number().optional(),
 });
 export type CreateLabelInput = z.input<typeof CreateLabelSchema>;
 

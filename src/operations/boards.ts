@@ -109,7 +109,13 @@ export interface BoardMemberInfo {
 export async function getBoardMembers(
   boardId: string
 ): Promise<BoardMemberInfo[]> {
-  const details = await getBoard(boardId);
+  return membersFromBoard(await getBoard(boardId));
+}
+
+/**
+ * Board members from already-fetched board details (no extra request).
+ */
+export function membersFromBoard(details: BoardDetails): BoardMemberInfo[] {
   const usersById = new Map(details.users.map((user) => [user.id, user]));
 
   return details.boardMemberships.map((membership) => {

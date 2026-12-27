@@ -195,7 +195,7 @@ npx planka-mcp-http
 | Tool | Description | Default |
 |------|-------------|---------|
 | `planka_get_structure` | Get projects, boards, and lists hierarchy | On |
-| `planka_get_board` | Get a board with cards, labels, members, and custom fields | On |
+| `planka_get_board` | Get a board with cards, labels (with positions), members, and custom fields | On |
 
 ### Projects & boards
 
@@ -212,7 +212,7 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_create_card` | Create a card (optionally with tasks) | On |
+| `planka_create_card` | Create a card with labels (IDs or names) and tasks (optionally assigned); hints at board labels when none are set | On |
 | `planka_update_card` | Update card properties, subscription, stopwatch | On |
 | `planka_move_card` | Move card to different list/position | On |
 | `planka_duplicate_card` | Duplicate a card with tasks, labels, members, attachments, custom fields | On |
@@ -224,8 +224,8 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_create_tasks` | Add tasks (checklist items) to a card | On |
-| `planka_update_task` | Update task name, completion, position, assignee, linked card | On |
+| `planka_create_tasks` | Add tasks (checklist items) to a card, optionally with an assignee each | On |
+| `planka_update_task` | Update task name, completion, position, assignee (`@username`, name, or ID), linked card | On |
 | `planka_modify_task_lists` | Create or update named checklists on a card | On |
 | `planka_delete_task` | Delete a task | Blocked |
 | `planka_delete_task_list` | Delete a checklist and all its tasks | Blocked |
@@ -234,8 +234,8 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_modify_labels` | Create or update board labels (name, color, position) | On |
-| `planka_add_card_labels` | Add labels to a card | On |
+| `planka_modify_labels` | Create or update board labels; new labels go last, near-duplicates are reused | On |
+| `planka_add_card_labels` | Add labels to a card by ID or name | On |
 | `planka_delete_label` | Delete a board label | Blocked |
 | `planka_remove_card_labels` | Remove labels from a card | Blocked |
 

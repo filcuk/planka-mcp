@@ -12,24 +12,36 @@ import {
   AddLabelToCardInput,
 } from "../schemas/requests.js";
 import { LabelResponse, CardLabelResponse } from "../schemas/responses.js";
+import { findDuplicateLabel, nextLabelPosition } from "../lib/labels.js";
+import { getBoardLabels } from "./boards.js";
 
 /**
- * Create a new label on a board.
+ * Create a label on a board, unless one with the same normalised name exists
+ * (then that label is returned with `existing: true`). Without a position the
+ * new label is appended after the board's last label.
  */
-export async function createLabel(input: CreateLabelInput): Promise<Label> {
+export async function createLabel(
+  input: CreateLabelInput
+): Promise<{ label: Label; existing: boolean }> {
   const validated = CreateLabelSchema.parse(input);
+  const boardLabels = await getBoardLabels(validated.boardId);
+
+  const duplicate = findDuplicateLabel(validated.name, boardLabels);
+  if (duplicate) {
+    return { label: duplicate, existing: true };
+  }
 
   const response = await plankaClient.post<unknown>(
     `/api/boards/${validated.boardId}/labels`,
     {
       name: validated.name,
       color: validated.color,
-      position: validated.position,
+      position: validated.position ?? nextLabelPosition(boardLabels),
     }
   );
 
   const parsed = LabelResponse.parse(response);
-  return parsed.item;
+  return { label: parsed.item, existing: false };
 }
 
 /**

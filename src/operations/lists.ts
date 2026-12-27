@@ -35,6 +35,14 @@ export async function createList(input: CreateListInput): Promise<List> {
 }
 
 /**
+ * Get a single list (used to find a list's board before creating cards).
+ */
+export async function getList(listId: string): Promise<List> {
+  const response = await plankaClient.get<unknown>(`/api/lists/${listId}`);
+  return ListResponse.parse(response).item;
+}
+
+/**
  * Update a list's properties.
  */
 export async function updateList(
