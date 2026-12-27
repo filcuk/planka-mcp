@@ -69,6 +69,8 @@ To rotate or revoke a key, use the same user management UI or update the user vi
 | `PLANKA_TERMS_LANGUAGE` | No | Language for automatic terms acceptance on first credential login (default: `en-US`) |
 | `PLANKA_ALLOW_DESTRUCTION` | No | Set to `true`, `1`, or `yes` to allow delete-category tools to run server-side (default: blocked) |
 | `PLANKA_MAX_ATTACHMENT_MB` | No | Max file attachment upload/download size in MB (default: `15`) |
+| `PLANKA_NOTIFICATION_HINTS` | No | Append an unread-notification notice to tool results (default: on; `false`/`0`/`no`/`off` disables) |
+| `PLANKA_NOTIFICATION_HINT_TTL_SECONDS` | No | How long the unread count is cached between tool calls (default: `60`; `0` disables caching) |
 
 ### MCP Configuration
 

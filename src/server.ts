@@ -9,9 +9,19 @@ import {
 import { getToolDefinitions, resolveToolCall } from "./tools/index.js";
 import { PlankaError, PlankaConfigError } from "./errors.js";
 import { CONFIG_HELP_TEXT } from "./config/client-config.js";
+import { appendNotificationHint } from "./lib/notification-hints.js";
 
 export const SERVER_NAME = "planka-mcp";
 export const SERVER_VERSION = "1.6.0";
+
+/**
+ * Sent to clients on initialize; most clients add it to the agent's prompt.
+ */
+export const SERVER_INSTRUCTIONS = [
+  "PLANKA kanban server. Working conventions:",
+  "- Notifications: at the start of Planka work, and whenever a tool result says there are unread Planka notifications, call planka_get_notifications. Act on mentions and comments (reply on the card with planka_add_comment where a reply is expected), then call planka_mark_notifications_read.",
+  "- Mentions: to tag someone, write @username or @Full Name in a comment; planka_add_comment converts it into a real PLANKA mention. Only board members can be mentioned; find them with planka_get_board_members.",
+].join("\n");
 
 /**
  * Create and configure the PLANKA MCP server with tool handlers.
@@ -26,6 +36,7 @@ export function createPlankaServer(): Server {
       capabilities: {
         tools: {},
       },
+      instructions: SERVER_INSTRUCTIONS,
     }
   );
 
@@ -49,7 +60,7 @@ export function createPlankaServer(): Server {
     const { tool } = resolved;
     try {
       const result = await tool.handler(args || {});
-      return result;
+      return await appendNotificationHint(name, result);
     } catch (error) {
       if (error instanceof PlankaConfigError) {
         return {
