@@ -52,9 +52,9 @@ Rules that keep this working:
 2. Add the API call in the matching `src/operations/*.ts` module.
 3. Define the tool with `defineTool(category, definition)` in `src/tools/*.ts`, where category is `"read"`, `"modify"`, or `"delete"`.
 4. Export it from the module's tool array and make sure that array is registered in `src/tools/index.ts`.
-5. Update the tool table in `README.md` (and the tool count in the features list).
+5. Update the tool table in `README.md` (and the tool count in the features list), plus the `disabledTools` block if the tool is off by default. `tests/tool-policy.test.ts` fails if that block drifts from `getDefaultDisabledToolNames()`.
 
-`defineTool` sets `defaultEnabled` from the category: `delete` tools are off by default. Pass `{ defaultEnabled: false }` explicitly for non-delete tools that should also be disabled in client config (for example `planka_modify_projects`).
+`defineTool` sets `defaultEnabled` from the category: `delete` tools are off by default. Pass `{ defaultEnabled: false }` explicitly for non-delete tools that should also be disabled in client config: anything with project- or instance-wide effect (for example `planka_modify_projects`, user management, webhooks, SMTP config). Admin tools must never echo secrets; use the formatters in `src/lib/redact.ts`.
 
 Tool design conventions:
 
