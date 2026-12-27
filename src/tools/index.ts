@@ -9,11 +9,14 @@ import { commentTools } from "./comments.js";
 import { notificationTools } from "./notifications.js";
 import { listTools } from "./lists.js";
 import { membershipTools } from "./memberships.js";
+import { userTools } from "./users.js";
 import { attachmentTools } from "./attachments.js";
 import { customFieldTools } from "./custom-fields.js";
 import { discoveryTools } from "./discovery.js";
+import { adminTools } from "./admin.js";
 import { boardMembershipTools } from "./board-memberships.js";
 import { projectBoardTools } from "./projects-boards.js";
+import { projectManagerTools } from "./project-managers.js";
 import type { Tool, ToolCategory } from "./types.js";
 import {
   getDeleteToolBlockMessage,
@@ -28,6 +31,7 @@ export type { Tool, ToolCategory };
 export const allTools: Tool[] = [
   ...navigationTools,
   ...projectBoardTools,
+  ...projectManagerTools,
   ...cardTools,
   ...taskTools,
   ...labelTools,
@@ -35,10 +39,12 @@ export const allTools: Tool[] = [
   ...notificationTools,
   ...listTools,
   ...membershipTools,
+  ...userTools,
   ...boardMembershipTools,
   ...attachmentTools,
   ...customFieldTools,
   ...discoveryTools,
+  ...adminTools,
 ];
 
 /**
@@ -81,6 +87,7 @@ export function resolveToolCall(name: string):
 // Re-export individual tool groups
 export { navigationTools } from "./navigation.js";
 export { projectBoardTools } from "./projects-boards.js";
+export { projectManagerTools } from "./project-managers.js";
 export { cardTools } from "./cards.js";
 export { taskTools } from "./tasks.js";
 export { labelTools } from "./labels.js";
@@ -88,7 +95,9 @@ export { commentTools } from "./comments.js";
 export { notificationTools } from "./notifications.js";
 export { listTools } from "./lists.js";
 export { membershipTools } from "./memberships.js";
+export { userTools } from "./users.js";
 export { boardMembershipTools } from "./board-memberships.js";
 export { attachmentTools } from "./attachments.js";
 export { customFieldTools } from "./custom-fields.js";
 export { discoveryTools } from "./discovery.js";
+export { adminTools } from "./admin.js";

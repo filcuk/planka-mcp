@@ -9,6 +9,10 @@ import {
   removeLabelFromCard,
 } from "../operations/labels.js";
 import { LabelColorSchema } from "../schemas/entities.js";
+import { getBoardLabels } from "../operations/boards.js";
+import { getCard } from "../operations/cards.js";
+import { describeLabels, resolveLabelRefs } from "../lib/labels.js";
+import { looksLikePlankaId } from "../lib/mentions.js";
 import { PlankaError } from "../errors.js";
 import { isAlreadyExistsError } from "../lib/already-exists.js";
 import { defineTool } from "./types.js";
@@ -27,7 +31,8 @@ function handleError(error: unknown) {
 
 export const modifyLabelsTool = defineTool("modify", {
   name: "planka_modify_labels",
-  description: "Create or update labels on a board.",
+  description:
+    "Create or update labels on a board. Reuse existing labels (see planka_get_board) instead of adding near-duplicates: create returns the existing label when the name matches ignoring case and punctuation. New labels go after the board's last label unless position is given.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -52,6 +57,11 @@ export const modifyLabelsTool = defineTool("modify", {
         type: "string",
         description: `Label color. Valid colors: ${validColors}`,
       },
+      position: {
+        type: "number",
+        description:
+          "Label position on the board (lower comes first; labels are spaced by 65536). Omit on create to append after the last label",
+      },
     },
     required: ["action"],
   },
@@ -61,6 +71,7 @@ export const modifyLabelsTool = defineTool("modify", {
     labelId?: string;
     name?: string;
     color?: string;
+    position?: number;
   }) => {
     try {
       if (params.action === "create") {
@@ -111,10 +122,11 @@ export const modifyLabelsTool = defineTool("modify", {
           };
         }
 
-        const label = await createLabel({
+        const { label, existing } = await createLabel({
           boardId: params.boardId,
           name: params.name,
           color: colorParse.data,
+          position: params.position,
         });
 
         return {
@@ -124,10 +136,15 @@ export const modifyLabelsTool = defineTool("modify", {
               text: JSON.stringify(
                 {
                   success: true,
+                  ...(existing && {
+                    existing: true,
+                    message: `A label named "${label.name}" already exists on this board; reusing it instead of creating a duplicate.`,
+                  }),
                   label: {
                     id: label.id,
                     name: label.name,
                     color: label.color,
+                    position: label.position,
                   },
                 },
                 null,
@@ -152,6 +169,7 @@ export const modifyLabelsTool = defineTool("modify", {
 
       const updates: Record<string, unknown> = {};
       if (params.name !== undefined) updates.name = params.name;
+      if (params.position !== undefined) updates.position = params.position;
       if (params.color !== undefined) {
         const colorParse = LabelColorSchema.safeParse(params.color);
         if (!colorParse.success) {
@@ -181,6 +199,7 @@ export const modifyLabelsTool = defineTool("modify", {
                   id: label.id,
                   name: label.name,
                   color: label.color,
+                  position: label.position,
                 },
               },
               null,
@@ -235,7 +254,8 @@ export const deleteLabelTool = defineTool("delete", {
 
 export const addCardLabelsTool = defineTool("modify", {
   name: "planka_add_card_labels",
-  description: "Add labels to a card.",
+  description:
+    "Add labels to a card by label ID or name (names match case-insensitively). Use the board's existing labels.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -246,15 +266,34 @@ export const addCardLabelsTool = defineTool("modify", {
       labelIds: {
         type: "array",
         items: { type: "string" },
-        description: "Label IDs to add",
+        description: "Label IDs or names to add",
       },
     },
     required: ["cardId", "labelIds"],
   },
   handler: async (params: { cardId: string; labelIds: string[] }) => {
     try {
+      let labelIds = params.labelIds;
+      if (labelIds.some((ref) => !looksLikePlankaId(ref))) {
+        const { card } = await getCard(params.cardId);
+        const boardLabels = await getBoardLabels(card.boardId);
+        const resolved = resolveLabelRefs(labelIds, boardLabels);
+        if (resolved.unknown.length > 0) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Error: Unknown labels: ${resolved.unknown.join(", ")}. Board labels: ${describeLabels(boardLabels)}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        labelIds = resolved.labelIds;
+      }
+
       let added = 0;
-      for (const labelId of params.labelIds) {
+      for (const labelId of labelIds) {
         try {
           await addLabelToCard({ cardId: params.cardId, labelId });
           added++;

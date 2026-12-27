@@ -13,11 +13,16 @@ import {
   CommentSchema,
   NotificationSchema,
   UserSchema,
+  ProjectManagerSchema,
+  WebhookSchema,
+  NotificationServiceSchema,
+  ConfigSchema,
   CardLabelSchema,
   AttachmentSchema,
   CardMembershipSchema,
   BoardMembershipSchema,
   CustomFieldGroupSchema,
+  BaseCustomFieldGroupSchema,
   CustomFieldSchema,
   CustomFieldValueSchema,
   ActionSchema,
@@ -37,12 +42,43 @@ export const MultiItemResponse = <T extends z.ZodTypeAny>(itemSchema: T) =>
   });
 
 // Specific response types
+export const UserResponse = SingleItemResponse(UserSchema);
+export const UsersResponse = MultiItemResponse(UserSchema);
+export const ProjectManagerResponse = SingleItemResponse(ProjectManagerSchema);
+export const WebhookResponse = SingleItemResponse(WebhookSchema);
+export const WebhooksResponse = MultiItemResponse(WebhookSchema);
+export const NotificationServiceResponse = SingleItemResponse(
+  NotificationServiceSchema
+);
+export const NotificationServicesIncludedSchema = z
+  .object({
+    notificationServices: z.array(NotificationServiceSchema).optional(),
+  })
+  .passthrough();
+export const ConfigResponse = SingleItemResponse(ConfigSchema);
+export const ProjectManagersIncludedSchema = z
+  .object({
+    projectManagers: z.array(ProjectManagerSchema).optional(),
+    users: z.array(UserSchema).optional(),
+  })
+  .passthrough();
+
 export const ProjectResponse = SingleItemResponse(ProjectSchema);
 export const ProjectsResponse = MultiItemResponse(ProjectSchema);
 
 export const BoardResponse = SingleItemResponse(BoardSchema);
 
 export const ListResponse = SingleItemResponse(ListSchema);
+// sort / move-cards return the list plus the affected cards in `included`.
+export const ListWithCardsResponse = z.object({
+  item: ListSchema,
+  included: z
+    .object({
+      cards: z.array(CardSchema).optional(),
+    })
+    .passthrough()
+    .optional(),
+});
 
 export const CardResponse = SingleItemResponse(CardSchema);
 export const CardsResponse = MultiItemResponse(CardSchema);
@@ -58,12 +94,33 @@ export const CommentsResponse = MultiItemResponse(CommentSchema);
 
 export const NotificationResponse = SingleItemResponse(NotificationSchema);
 export const NotificationsResponse = MultiItemResponse(NotificationSchema);
+export const CardNotificationsReadResponse = z.object({
+  item: CardSchema,
+  included: z
+    .object({
+      notifications: z.array(NotificationSchema).optional(),
+    })
+    .passthrough()
+    .optional(),
+});
 
 export const CardLabelResponse = SingleItemResponse(CardLabelSchema);
 export const CardMembershipResponse = SingleItemResponse(CardMembershipSchema);
 export const BoardMembershipResponse = SingleItemResponse(BoardMembershipSchema);
 
 export const AttachmentResponse = SingleItemResponse(AttachmentSchema);
+
+export const CustomFieldGroupResponse = SingleItemResponse(CustomFieldGroupSchema);
+export const BaseCustomFieldGroupResponse = SingleItemResponse(
+  BaseCustomFieldGroupSchema
+);
+export const CustomFieldResponse = SingleItemResponse(CustomFieldSchema);
+export const ProjectCustomFieldsIncludedSchema = z
+  .object({
+    baseCustomFieldGroups: z.array(BaseCustomFieldGroupSchema).optional(),
+    customFields: z.array(CustomFieldSchema).optional(),
+  })
+  .passthrough();
 
 export const CustomFieldValueResponse = SingleItemResponse(
   CustomFieldValueSchema

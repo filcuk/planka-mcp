@@ -6,6 +6,7 @@ import { Notification, NotificationType, User } from "../schemas/entities.js";
 import {
   NotificationResponse,
   NotificationsResponse,
+  CardNotificationsReadResponse,
 } from "../schemas/responses.js";
 
 export interface NotificationWithCreator extends Notification {
@@ -67,6 +68,20 @@ export async function markNotificationRead(notificationId: string): Promise<Noti
 
   const parsed = NotificationResponse.parse(response);
   return parsed.item;
+}
+
+/**
+ * Mark all notifications for one card as read.
+ */
+export async function markCardNotificationsRead(
+  cardId: string
+): Promise<Notification[]> {
+  const response = await plankaClient.post<unknown>(
+    `/api/cards/${cardId}/read-notifications`,
+    {}
+  );
+  const parsed = CardNotificationsReadResponse.parse(response);
+  return parsed.included?.notifications ?? [];
 }
 
 /**

@@ -4,6 +4,7 @@
 import { CardDetails, CardView } from "../operations/cards.js";
 import { getAttachmentUrl } from "./attachments.js";
 import { formatCustomFields } from "./custom-fields.js";
+import { extractMentions } from "./mentions.js";
 
 export function formatCardDetails(details: CardDetails | CardView) {
   const usersById = new Map(details.users.map((user) => [user.id, user]));
@@ -43,13 +44,17 @@ export function formatCardDetails(details: CardDetails | CardView) {
           assigneeUserId: task.assigneeUserId,
         })),
     })),
-    comments: comments.map((comment) => ({
-      id: comment.id,
-      text: comment.text,
-      createdAt: comment.createdAt,
-      updatedAt: comment.updatedAt,
-      author: comment.author,
-    })),
+    comments: comments.map((comment) => {
+      const mentions = extractMentions(comment.text, usersById);
+      return {
+        id: comment.id,
+        text: comment.text,
+        createdAt: comment.createdAt,
+        updatedAt: comment.updatedAt,
+        author: comment.author,
+        ...(mentions.length > 0 && { mentions }),
+      };
+    }),
     labels: details.cardLabels.map((cardLabel) => {
       const label = details.labels.find((l) => l.id === cardLabel.labelId);
       return {

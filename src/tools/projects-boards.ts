@@ -11,6 +11,11 @@ import {
   updateBoard,
   deleteBoard,
 } from "../operations/boards.js";
+import {
+  ProjectBackgroundGradientSchema,
+  ProjectBackgroundTypeSchema,
+  UpdateProjectSchema,
+} from "../schemas/requests.js";
 import { PlankaError } from "../errors.js";
 import { defineTool } from "./types.js";
 
@@ -59,6 +64,26 @@ export const modifyProjectsTool = defineTool(
           type: "boolean",
           description: "Hide project from default views (update only)",
         },
+        isFavorite: {
+          type: "boolean",
+          description: "Mark project as favorite for the current user (update only)",
+        },
+        backgroundType: {
+          type: ["string", "null"],
+          enum: [...ProjectBackgroundTypeSchema.options, null],
+          description:
+            "Project background type (update only). Use 'gradient' with backgroundGradient; null clears the background",
+        },
+        backgroundGradient: {
+          type: ["string", "null"],
+          enum: [...ProjectBackgroundGradientSchema.options, null],
+          description: "Background gradient name (update only)",
+        },
+        ownerProjectManagerId: {
+          type: ["string", "null"],
+          description:
+            "Project manager ID to make the owner of the project (update only)",
+        },
       },
       required: ["action"],
     },
@@ -69,6 +94,10 @@ export const modifyProjectsTool = defineTool(
       name?: string;
       description?: string | null;
       isHidden?: boolean;
+      isFavorite?: boolean;
+      backgroundType?: string | null;
+      backgroundGradient?: string | null;
+      ownerProjectManagerId?: string | null;
     }) => {
       try {
         if (params.action === "create") {
@@ -127,8 +156,31 @@ export const modifyProjectsTool = defineTool(
         if (params.description !== undefined)
           updates.description = params.description;
         if (params.isHidden !== undefined) updates.isHidden = params.isHidden;
+        if (params.isFavorite !== undefined)
+          updates.isFavorite = params.isFavorite;
+        if (params.backgroundType !== undefined)
+          updates.backgroundType = params.backgroundType;
+        if (params.backgroundGradient !== undefined)
+          updates.backgroundGradient = params.backgroundGradient;
+        if (params.ownerProjectManagerId !== undefined)
+          updates.ownerProjectManagerId = params.ownerProjectManagerId;
 
-        const project = await updateProject(params.projectId, updates);
+        const updatesParse = UpdateProjectSchema.safeParse(updates);
+        if (!updatesParse.success) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Error: ${updatesParse.error.issues
+                  .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+                  .join("; ")}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        const project = await updateProject(params.projectId, updatesParse.data);
 
         return {
           content: [
@@ -235,6 +287,19 @@ export const modifyBoardsTool = defineTool(
           enum: ["project", "story"],
           description: "Default card type for new cards (update only)",
         },
+        limitCardTypesToDefaultOne: {
+          type: "boolean",
+          description:
+            "Only allow the default card type when creating cards (update only)",
+        },
+        alwaysDisplayCardCreator: {
+          type: "boolean",
+          description: "Always show the card creator on cards (update only)",
+        },
+        expandTaskListsByDefault: {
+          type: "boolean",
+          description: "Expand task lists on cards by default (update only)",
+        },
         isSubscribed: {
           type: "boolean",
           description: "Subscribe/unsubscribe current user to board updates",
@@ -250,6 +315,9 @@ export const modifyBoardsTool = defineTool(
       position?: number;
       defaultView?: "kanban" | "grid" | "list";
       defaultCardType?: "project" | "story";
+      limitCardTypesToDefaultOne?: boolean;
+      alwaysDisplayCardCreator?: boolean;
+      expandTaskListsByDefault?: boolean;
       isSubscribed?: boolean;
     }) => {
       try {
@@ -313,6 +381,12 @@ export const modifyBoardsTool = defineTool(
           updates.defaultView = params.defaultView;
         if (params.defaultCardType !== undefined)
           updates.defaultCardType = params.defaultCardType;
+        if (params.limitCardTypesToDefaultOne !== undefined)
+          updates.limitCardTypesToDefaultOne = params.limitCardTypesToDefaultOne;
+        if (params.alwaysDisplayCardCreator !== undefined)
+          updates.alwaysDisplayCardCreator = params.alwaysDisplayCardCreator;
+        if (params.expandTaskListsByDefault !== undefined)
+          updates.expandTaskListsByDefault = params.expandTaskListsByDefault;
         if (params.isSubscribed !== undefined)
           updates.isSubscribed = params.isSubscribed;
 

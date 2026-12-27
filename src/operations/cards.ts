@@ -19,14 +19,16 @@ import {
   CreateCardSchema,
   UpdateCardSchema,
   MoveCardSchema,
+  DuplicateCardSchema,
   SearchCardsSchema,
   CreateCardInput,
   UpdateCardInput,
   MoveCardInput,
+  DuplicateCardInput,
   SearchCardsInput,
 } from "../schemas/requests.js";
 import { CardResponse, CardsResponse, CardIncludedSchema } from "../schemas/responses.js";
-import { getBoardLabels } from "./boards.js";
+import { getBoard, getBoardLabels } from "./boards.js";
 import { CommentWithAuthor, getCommentsForCard } from "./comments.js";
 
 /**
@@ -102,6 +104,11 @@ export async function getCard(cardId: string): Promise<CardDetails> {
   };
 }
 
+function mergeById<T extends { id: string }>(primary: T[], extra: T[]): T[] {
+  const seen = new Set(primary.map((item) => item.id));
+  return [...primary, ...extra.filter((item) => !seen.has(item.id))];
+}
+
 /**
  * Get a card with comments and board label metadata for display tools.
  */
@@ -110,11 +117,15 @@ export async function getCardView(cardId: string): Promise<CardView> {
     getCard(cardId),
     getCommentsForCard(cardId),
   ]);
-  const labels = await getBoardLabels(details.card.boardId);
+  const board = await getBoard(details.card.boardId);
 
+  // GET /api/cards/:id omits board-wide field definitions, so values in those
+  // groups would otherwise display with their IDs instead of names.
   return {
     ...details,
-    labels,
+    labels: board.labels,
+    customFieldGroups: mergeById(details.customFieldGroups, board.customFieldGroups),
+    customFields: mergeById(details.customFields, board.customFields),
     comments,
   };
 }
@@ -131,6 +142,39 @@ export async function updateCard(
   const response = await plankaClient.patch<unknown>(
     `/api/cards/${cardId}`,
     validated
+  );
+
+  const parsed = CardResponse.parse(response);
+  return parsed.item;
+}
+
+/**
+ * Duplicate a card with its tasks, labels, members, attachments, and custom fields.
+ * Without listId/position, the copy is placed directly below the original.
+ */
+export async function duplicateCard(input: DuplicateCardInput): Promise<Card> {
+  const validated = DuplicateCardSchema.parse(input);
+
+  let position = validated.position;
+  if (position === undefined) {
+    if (validated.listId) {
+      position = 65536;
+    } else {
+      const original = CardResponse.parse(
+        await plankaClient.get<unknown>(`/api/cards/${validated.cardId}`)
+      ).item;
+      position = original.position + 1;
+    }
+  }
+
+  const response = await plankaClient.post<unknown>(
+    `/api/cards/${validated.cardId}/duplicate`,
+    {
+      position,
+      ...(validated.name !== undefined && { name: validated.name }),
+      ...(validated.listId !== undefined && { listId: validated.listId }),
+      ...(validated.boardId !== undefined && { boardId: validated.boardId }),
+    }
   );
 
   const parsed = CardResponse.parse(response);

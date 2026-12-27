@@ -118,6 +118,13 @@ All subsequent requests include `Authorization: Bearer <token>`.
 | POST | `/boards/:boardId/lists` | Create list |
 | PATCH | `/lists/:id` | Update list |
 | DELETE | `/lists/:id` | Delete list |
+| POST | `/lists/:id/sort`, `/lists/:id/move-cards`, `/lists/:id/clear` | Bulk list actions |
+| POST | `/cards/:id/duplicate`, `/cards/:id/read-notifications` | Duplicate card, mark card notifications read |
+| GET | `/users`, `/users/:id` | Find users (list requires admin or project owner) |
+| POST/PATCH/DELETE | `/users`, `/users/:id`, `/users/:id/{email,username,password}` | User administration |
+| POST/DELETE | `/projects/:projectId/project-managers`, `/project-managers/:id` | Project managers |
+| POST/PATCH/DELETE | `/{boards,cards}/:id/custom-field-groups`, `/projects/:id/base-custom-field-groups`, `/custom-field-groups/:id`, `/base-custom-field-groups/:id`, `.../custom-fields`, `/custom-fields/:id` | Custom field definitions |
+| GET/POST/PATCH/DELETE | `/webhooks`, `/notification-services`, `/config` | Admin: webhooks, notification services, SMTP config |
 
 ---
 
@@ -997,6 +1004,33 @@ function validateConfig(): void {
 3. **Don't use `any`**: Use `unknown` and narrow with type guards
 4. **Don't iterate all boards to find cards**: Use the included data in responses
 
+### Agent Conventions
+
+These address mistakes agents keep making, so users don't need per-project agent rules for them:
+
+- **Mentions** (`src/lib/mentions.ts`, `src/operations/mentions.ts`): PLANKA only notifies users for `@[label](userId)` markup (upstream `server/utils/mentions.js`). Comment text is rewritten from `@username` / `@Full Name`, longest match first, against the card's board members. Code, emails, and existing markup are left alone. Board members are fetched only when the text contains a plain `@`. `planka_modify_comment` needs `cardId`, because PLANKA has no endpoint to look up a single comment.
+- **Notification awareness** (`src/lib/notification-hints.ts`): MCP servers can't push work to an idle agent. Instead:
+  - `SERVER_INSTRUCTIONS` asks agents to check notifications;
+  - successful tool results get a trailing unread notice;
+  - unread state is cached per process (default 60 seconds) behind one shared in-flight request, so normal use adds at most one `GET /api/notifications` per window;
+  - the notification tools reset the cache;
+  - errors never surface.
+- **Assignees** (`src/operations/assignees.ts`): `POST /task-lists/:id/tasks` doesn't accept `assigneeUserId`, so assigned tasks get a follow-up `PATCH /tasks/:id`. Numeric IDs skip the member lookup. Every assignee is resolved before any task or card is created.
+- **Labels** (`src/lib/labels.ts`):
+  - Names are compared after lowercasing and stripping non-alphanumerics, both for resolving name references and for duplicate detection on create.
+  - New labels without a position get the last label's position + 65536.
+  - Cards created without labels get a hint listing the board's labels. Labels stay optional.
+
+### Tool Defaults and Admin Tools
+
+Every tool falls into one of three default states, kept in sync with the README `disabledTools` block (enforced by `tests/tool-policy.test.ts`):
+
+- **On**: everyday read/modify tools an agent needs to work a board, including `planka_get_users`, which is the only way to find someone who is not yet a board member.
+- **Off** (`defaultEnabled: false`): tools whose blast radius is a whole project or instance: board/project settings, user management, project managers, webhooks, notification services, and SMTP config. They are advertised but left out of the agent's toolset unless the user enables them.
+- **Blocked**: every `delete`-category tool, additionally rejected server-side unless `PLANKA_ALLOW_DESTRUCTION` is set.
+
+Admin tools never echo secrets: webhook access tokens and the SMTP password are reported only as `has*` booleans, notification service URLs (Apprise, usually token-bearing) are reduced to scheme plus last 4 characters, and access tokens returned by password changes are discarded (`src/lib/redact.ts`).
+
 ### Position Values
 
 PLANKA uses numeric positions for ordering. Convention:
@@ -1012,6 +1046,10 @@ PLANKA uses numeric positions for ordering. Convention:
 3. **Optional fields may be absent**: Use `.optional()` in schemas for fields that might not exist
 4. **Archive lists have null names**: Handle `name: null` gracefully
 5. **Card/list responses omit comments and labels**: `GET /cards/:id` and `GET /lists/:listId/cards` do not include `comments` or `labels` in `included`. Fetch comments via `GET /cards/:cardId/comments` and label metadata via `GET /boards/:id`.
+6. **Bulk list actions are type-restricted**: `POST /lists/:id/move-cards` only moves cards from a `closed` list into an `archive` list, and `POST /lists/:id/clear` only works on `trash` lists.
+7. **No direct listing endpoints for some resources**: notification services come from `included.notificationServices` on `GET /users/:id` (user services) or `GET /projects/:id` (board services); project managers and base custom field groups also come from `GET /projects/:id`.
+8. **User visibility depends on role**: `GET /users` requires admin or project owner, and `email`/`username` may be null for other users, so `UserSchema` treats them as nullable.
+9. **Custom field groups can inherit from base groups**: a board/card group with `baseCustomFieldGroupId` takes its fields (and its name, when its own is null) from the project's base group.
 
 ---
 

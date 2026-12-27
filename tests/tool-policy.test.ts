@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, afterEach } from "vitest";
 import { allTools, getToolDefinitions, resolveToolCall } from "../src/tools/index.js";
 import {
@@ -87,6 +88,75 @@ describe("tool metadata", () => {
     const disabled = getDefaultDisabledToolNames(allTools);
     const fromMetadata = allTools.filter((tool) => !tool.defaultEnabled);
     expect(disabled.length).toBe(fromMetadata.length);
+  });
+
+  it("README disabledTools block matches default-disabled tools", () => {
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const block = readme.match(/"disabledTools": \[([\s\S]*?)\]/);
+    expect(block).not.toBeNull();
+    const listed = [...block![1].matchAll(/"(planka_[a-z_]+)"/g)].map(
+      (match) => match[1]
+    );
+    expect(listed).toEqual(getDefaultDisabledToolNames(allTools));
+  });
+
+  it("planka_clear_list is a blocked delete tool", () => {
+    const tool = allTools.find((t) => t.name === "planka_clear_list");
+    expect(tool?.category).toBe("delete");
+    expect(tool?.defaultEnabled).toBe(false);
+  });
+
+  it("custom field definition tools have expected categories", () => {
+    const expected: Record<string, [string, boolean]> = {
+      planka_get_custom_fields: ["read", true],
+      planka_modify_custom_field_groups: ["modify", true],
+      planka_modify_custom_fields: ["modify", true],
+      planka_delete_custom_field_group: ["delete", false],
+      planka_delete_custom_field: ["delete", false],
+    };
+    for (const [name, [category, enabled]] of Object.entries(expected)) {
+      const tool = allTools.find((t) => t.name === name);
+      expect(tool?.category, name).toBe(category);
+      expect(tool?.defaultEnabled, name).toBe(enabled);
+    }
+  });
+
+  it("user and project manager admin tools are off by default", () => {
+    const expected: Record<string, string> = {
+      planka_modify_users: "modify",
+      planka_delete_user: "delete",
+      planka_modify_project_managers: "modify",
+      planka_delete_project_manager: "delete",
+    };
+    for (const [name, category] of Object.entries(expected)) {
+      const tool = allTools.find((t) => t.name === name);
+      expect(tool?.category, name).toBe(category);
+      expect(tool?.defaultEnabled, name).toBe(false);
+    }
+  });
+
+  it("admin tools are all off by default", () => {
+    const names = [
+      "planka_get_webhooks",
+      "planka_modify_webhooks",
+      "planka_delete_webhook",
+      "planka_modify_notification_services",
+      "planka_delete_notification_service",
+      "planka_get_config",
+      "planka_modify_config",
+    ];
+    for (const name of names) {
+      const tool = allTools.find((t) => t.name === name);
+      expect(tool, name).toBeDefined();
+      expect(tool?.defaultEnabled, name).toBe(false);
+      if (name.includes("_delete_")) expect(tool?.category, name).toBe("delete");
+    }
+  });
+
+  it("planka_get_users is a default-enabled read tool", () => {
+    const tool = allTools.find((t) => t.name === "planka_get_users");
+    expect(tool?.category).toBe("read");
+    expect(tool?.defaultEnabled).toBe(true);
   });
 
   it("default-disabled names are sorted and unique", () => {

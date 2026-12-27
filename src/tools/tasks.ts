@@ -9,8 +9,54 @@ import {
   updateTaskList,
   deleteTaskList,
 } from "../operations/tasks.js";
+import { getCard } from "../operations/cards.js";
+import { getBoard, membersFromBoard } from "../operations/boards.js";
+import {
+  needsMemberLookup,
+  resolveAssignee,
+  resolveTaskSpecs,
+  ResolvedTaskInput,
+  TaskSpec,
+} from "../operations/assignees.js";
+import { describeMembers, looksLikePlankaId } from "../lib/mentions.js";
+import { Task } from "../schemas/entities.js";
 import { PlankaError } from "../errors.js";
 import { defineTool } from "./types.js";
+
+/** JSON Schema for task inputs: a name, or { name, assignee }. */
+export const TASK_SPEC_ITEM_SCHEMA = {
+  anyOf: [
+    { type: "string" },
+    {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Task name" },
+        assignee: {
+          type: "string",
+          description:
+            "Who must action this task: @username, full name, or user ID (must be a board member)",
+        },
+      },
+      required: ["name"],
+    },
+  ],
+};
+
+async function loadCardMembers(cardId: string) {
+  const { card } = await getCard(cardId);
+  return membersFromBoard(await getBoard(card.boardId));
+}
+
+/** Names of tasks whose requested assignee did not stick. */
+export function findUnassigned(requested: ResolvedTaskInput[], created: Task[]): string[] {
+  return requested
+    .filter(
+      (input, index) =>
+        input.assigneeUserId !== undefined &&
+        created[index]?.assigneeUserId !== input.assigneeUserId
+    )
+    .map((input) => input.name);
+}
 
 function handleError(error: unknown) {
   if (error instanceof PlankaError) {
@@ -24,7 +70,8 @@ function handleError(error: unknown) {
 
 export const createTasksTool = defineTool("modify", {
   name: "planka_create_tasks",
-  description: "Add one or more tasks (checklist items) to a card.",
+  description:
+    "Add one or more tasks (checklist items) to a card. When a specific person must action a task, give it an assignee ({ name, assignee: \"@username\" }).",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -34,19 +81,31 @@ export const createTasksTool = defineTool("modify", {
       },
       tasks: {
         type: "array",
-        items: { type: "string" },
+        items: TASK_SPEC_ITEM_SCHEMA,
         minItems: 1,
-        description: "Task names to create",
+        description: "Tasks to create: names, or { name, assignee } objects",
       },
     },
     required: ["cardId", "tasks"],
   },
-  handler: async (params: { cardId: string; tasks: string[] }) => {
+  handler: async (params: { cardId: string; tasks: TaskSpec[] }) => {
     try {
+      const members = needsMemberLookup(params.tasks)
+        ? await loadCardMembers(params.cardId)
+        : undefined;
+      const resolved = resolveTaskSpecs(params.tasks, members);
+      if ("error" in resolved) {
+        return {
+          content: [{ type: "text" as const, text: `Error: ${resolved.error}` }],
+          isError: true,
+        };
+      }
+
       const tasks = await createTasks({
         cardId: params.cardId,
-        tasks: params.tasks.map((name) => ({ name })),
+        tasks: resolved.tasks,
       });
+      const unassigned = findUnassigned(resolved.tasks, tasks);
 
       return {
         content: [
@@ -60,7 +119,12 @@ export const createTasksTool = defineTool("modify", {
                   id: task.id,
                   name: task.name,
                   isCompleted: task.isCompleted,
+                  ...(task.assigneeUserId && { assigneeUserId: task.assigneeUserId }),
                 })),
+                ...(unassigned.length > 0 && {
+                  assignmentFailed: unassigned,
+                  hint: "These tasks were created but could not be assigned; retry with planka_update_task.",
+                }),
               },
               null,
               2
@@ -77,7 +141,7 @@ export const createTasksTool = defineTool("modify", {
 export const updateTaskTool = defineTool("modify", {
   name: "planka_update_task",
   description:
-    "Update a task's name, completion status, position, assignee, or linked card.",
+    "Update a task's name, completion status, position, assignee, or linked card. Assign tasks that a specific person must action; assignee accepts @username or a full name (pass cardId) or a user ID.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -101,6 +165,15 @@ export const updateTaskTool = defineTool("modify", {
         type: ["string", "null"],
         description: "User ID to assign (null to unassign)",
       },
+      assignee: {
+        type: "string",
+        description:
+          "Assignee as @username, full name, or user ID (names need cardId)",
+      },
+      cardId: {
+        type: "string",
+        description: "Card the task belongs to; needed to resolve assignee by name",
+      },
       linkedCardId: {
         type: ["string", "null"],
         description: "Card ID to link this task to (null to unlink)",
@@ -114,10 +187,52 @@ export const updateTaskTool = defineTool("modify", {
     isCompleted?: boolean;
     position?: number;
     assigneeUserId?: string | null;
+    assignee?: string;
+    cardId?: string;
     linkedCardId?: string | null;
   }) => {
     try {
-      const { taskId, ...updates } = params;
+      const { taskId, assignee, cardId, ...updates } = params;
+
+      if (assignee !== undefined && updates.assigneeUserId !== undefined) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: "Error: Provide either assignee or assigneeUserId, not both",
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      if (assignee !== undefined) {
+        if (!cardId && !looksLikePlankaId(assignee)) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: "Error: cardId is required to resolve an assignee by name",
+              },
+            ],
+            isError: true,
+          };
+        }
+        const members = cardId ? await loadCardMembers(cardId) : undefined;
+        const resolved = resolveAssignee(assignee, members);
+        if ("error" in resolved) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Error: ${resolved.error}. Board members: ${describeMembers(members ?? [])}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        updates.assigneeUserId = resolved.userId;
+      }
 
       const filteredUpdates: Record<string, unknown> = {};
       if (updates.name !== undefined) filteredUpdates.name = updates.name;

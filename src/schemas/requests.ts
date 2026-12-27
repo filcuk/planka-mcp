@@ -9,6 +9,8 @@ import {
   ListTypeSchema,
   StopwatchSchema,
   BoardRoleSchema,
+  UserRoleSchema,
+  NotificationServiceFormatSchema,
 } from "./entities.js";
 
 // Card requests
@@ -47,6 +49,15 @@ export const MoveCardSchema = z.object({
 });
 export type MoveCardInput = z.input<typeof MoveCardSchema>;
 
+export const DuplicateCardSchema = z.object({
+  cardId: z.string(),
+  name: z.string().min(1).max(1024).optional(),
+  listId: z.string().optional(),
+  boardId: z.string().optional(),
+  position: z.number().min(0).optional(),
+});
+export type DuplicateCardInput = z.input<typeof DuplicateCardSchema>;
+
 // Task requests
 export const UpdateTaskSchema = z.object({
   name: z.string().min(1).optional(),
@@ -63,6 +74,8 @@ export const BatchCreateTasksSchema = z.object({
     z.object({
       name: z.string().min(1),
       position: z.number().optional(),
+      // Not accepted by POST /task-lists/:id/tasks; applied with a follow-up PATCH.
+      assigneeUserId: z.string().optional(),
     })
   ),
 });
@@ -88,7 +101,8 @@ export const CreateLabelSchema = z.object({
   boardId: z.string(),
   name: z.string().min(1, "Label name required"),
   color: LabelColorSchema,
-  position: z.number().optional().default(65536),
+  // Omitted -> appended after the board's last label.
+  position: z.number().optional(),
 });
 export type CreateLabelInput = z.input<typeof CreateLabelSchema>;
 
@@ -133,6 +147,17 @@ export const UpdateListSchema = z.object({
   color: ListColorSchema.nullable().optional(),
 });
 export type UpdateListInput = z.input<typeof UpdateListSchema>;
+
+export const SortListSchema = z.object({
+  fieldName: z.enum(["name", "dueDate", "createdAt"]),
+  order: z.enum(["asc", "desc"]).optional(),
+});
+export type SortListInput = z.input<typeof SortListSchema>;
+
+export const MoveListCardsSchema = z.object({
+  targetListId: z.string().min(1, "targetListId required"),
+});
+export type MoveListCardsInput = z.input<typeof MoveListCardsSchema>;
 
 // Attachment requests
 export const CreateLinkAttachmentSchema = z.object({
@@ -242,6 +267,79 @@ export const ClearCustomFieldValueSchema = z.object({
 });
 export type ClearCustomFieldValueInput = z.input<typeof ClearCustomFieldValueSchema>;
 
+// Custom field definitions. Exactly one parent decides the group scope:
+// projectId -> base (project template) group, boardId -> board group, cardId -> card group.
+export const CreateCustomFieldGroupSchema = z
+  .object({
+    projectId: z.string().optional(),
+    boardId: z.string().optional(),
+    cardId: z.string().optional(),
+    name: z.string().min(1).max(128).optional(),
+    baseCustomFieldGroupId: z.string().optional(),
+    position: z.number().min(0).optional().default(65536),
+  })
+  .superRefine((value, ctx) => {
+    const parents = [value.projectId, value.boardId, value.cardId].filter(
+      (id) => id !== undefined
+    );
+    if (parents.length !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide exactly one of projectId, boardId, or cardId",
+      });
+      return;
+    }
+    if (value.projectId !== undefined) {
+      if (!value.name) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["name"],
+          message: "name is required for project (base) groups",
+        });
+      }
+      if (value.baseCustomFieldGroupId !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["baseCustomFieldGroupId"],
+          message: "baseCustomFieldGroupId only applies to board or card groups",
+        });
+      }
+    } else if (!value.name && !value.baseCustomFieldGroupId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide name or baseCustomFieldGroupId",
+      });
+    }
+  });
+export type CreateCustomFieldGroupInput = z.input<typeof CreateCustomFieldGroupSchema>;
+
+export const UpdateCustomFieldGroupSchema = z.object({
+  name: z.string().min(1).max(128).nullable().optional(),
+  position: z.number().min(0).optional(),
+});
+export type UpdateCustomFieldGroupInput = z.input<typeof UpdateCustomFieldGroupSchema>;
+
+export const UpdateBaseCustomFieldGroupSchema = z.object({
+  name: z.string().min(1).max(128),
+});
+export type UpdateBaseCustomFieldGroupInput = z.input<
+  typeof UpdateBaseCustomFieldGroupSchema
+>;
+
+export const CreateCustomFieldSchema = z.object({
+  name: z.string().min(1).max(128),
+  position: z.number().min(0).optional().default(65536),
+  showOnFrontOfCard: z.boolean().optional(),
+});
+export type CreateCustomFieldInput = z.input<typeof CreateCustomFieldSchema>;
+
+export const UpdateCustomFieldSchema = z.object({
+  name: z.string().min(1).max(128).optional(),
+  position: z.number().min(0).optional(),
+  showOnFrontOfCard: z.boolean().optional(),
+});
+export type UpdateCustomFieldInput = z.input<typeof UpdateCustomFieldSchema>;
+
 // Card membership requests
 export const AddCardMemberSchema = z.object({
   cardId: z.string(),
@@ -285,10 +383,44 @@ export const CreateProjectSchema = z.object({
 });
 export type CreateProjectInput = z.input<typeof CreateProjectSchema>;
 
+export const ProjectBackgroundTypeSchema = z.enum(["gradient", "image"]);
+
+export const ProjectBackgroundGradientSchema = z.enum([
+  "old-lime",
+  "ocean-dive",
+  "tzepesch-style",
+  "jungle-mesh",
+  "strawberry-dust",
+  "purple-rose",
+  "sun-scream",
+  "warm-rust",
+  "sky-change",
+  "green-eyes",
+  "blue-xchange",
+  "blood-orange",
+  "sour-peel",
+  "green-ninja",
+  "algae-green",
+  "coral-reef",
+  "steel-grey",
+  "heat-waves",
+  "velvet-lounge",
+  "purple-rain",
+  "blue-steel",
+  "blueish-curve",
+  "prism-light",
+  "green-mist",
+  "red-curtain",
+]);
+
 export const UpdateProjectSchema = z.object({
   name: z.string().min(1).max(128).optional(),
   description: z.string().max(1024).nullable().optional(),
   isHidden: z.boolean().optional(),
+  isFavorite: z.boolean().optional(),
+  backgroundType: ProjectBackgroundTypeSchema.nullable().optional(),
+  backgroundGradient: ProjectBackgroundGradientSchema.nullable().optional(),
+  ownerProjectManagerId: z.string().nullable().optional(),
 });
 export type UpdateProjectInput = z.input<typeof UpdateProjectSchema>;
 
@@ -313,3 +445,90 @@ export const UpdateBoardSchema = z.object({
   isSubscribed: z.boolean().optional(),
 });
 export type UpdateBoardInput = z.input<typeof UpdateBoardSchema>;
+
+// User management requests (admin)
+export const CreateUserSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  role: UserRoleSchema,
+  name: z.string().min(1).max(128),
+  username: z.string().min(3).max(16).optional(),
+  phone: z.string().max(128).optional(),
+  organization: z.string().max(128).optional(),
+  language: z.string().optional(),
+});
+export type CreateUserInput = z.input<typeof CreateUserSchema>;
+
+export const UpdateUserProfileSchema = z.object({
+  name: z.string().min(1).max(128).optional(),
+  role: UserRoleSchema.optional(),
+  phone: z.string().max(128).nullable().optional(),
+  organization: z.string().max(128).nullable().optional(),
+  language: z.string().nullable().optional(),
+  isDeactivated: z.boolean().optional(),
+});
+export type UpdateUserProfileInput = z.input<typeof UpdateUserProfileSchema>;
+
+export const UpdateUserCredentialsSchema = z.object({
+  email: z.string().email().optional(),
+  username: z.string().min(3).max(16).nullable().optional(),
+  password: z.string().min(1).optional(),
+  currentPassword: z.string().optional(),
+});
+export type UpdateUserCredentialsInput = z.input<typeof UpdateUserCredentialsSchema>;
+
+// Admin: webhooks, notification services, instance config
+const WebhookEventListSchema = z
+  .union([z.array(z.string().min(1)), z.string()])
+  .nullable()
+  .optional()
+  .transform((value) =>
+    Array.isArray(value) ? value.join(",") : value
+  )
+  .pipe(z.string().max(2048).nullable().optional());
+
+export const CreateWebhookSchema = z.object({
+  name: z.string().min(1).max(128),
+  url: z.string().url().max(2048),
+  accessToken: z.string().max(512).nullable().optional(),
+  events: WebhookEventListSchema,
+  excludedEvents: WebhookEventListSchema,
+});
+export type CreateWebhookInput = z.input<typeof CreateWebhookSchema>;
+
+export const UpdateWebhookSchema = z.object({
+  name: z.string().min(1).max(128).optional(),
+  url: z.string().url().max(2048).optional(),
+  accessToken: z.string().max(512).nullable().optional(),
+  events: WebhookEventListSchema,
+  excludedEvents: WebhookEventListSchema,
+});
+export type UpdateWebhookInput = z.input<typeof UpdateWebhookSchema>;
+
+export const CreateNotificationServiceSchema = z.object({
+  url: z.string().min(1).max(512),
+  format: NotificationServiceFormatSchema,
+});
+export type CreateNotificationServiceInput = z.input<
+  typeof CreateNotificationServiceSchema
+>;
+
+export const UpdateNotificationServiceSchema = z.object({
+  url: z.string().min(1).max(512).optional(),
+  format: NotificationServiceFormatSchema.optional(),
+});
+export type UpdateNotificationServiceInput = z.input<
+  typeof UpdateNotificationServiceSchema
+>;
+
+export const UpdateConfigSchema = z.object({
+  smtpHost: z.string().max(256).nullable().optional(),
+  smtpPort: z.number().int().min(0).max(65535).nullable().optional(),
+  smtpName: z.string().max(256).nullable().optional(),
+  smtpSecure: z.boolean().optional(),
+  smtpTlsRejectUnauthorized: z.boolean().optional(),
+  smtpUser: z.string().max(256).nullable().optional(),
+  smtpPassword: z.string().max(256).nullable().optional(),
+  smtpFrom: z.string().max(256).nullable().optional(),
+});
+export type UpdateConfigInput = z.input<typeof UpdateConfigSchema>;

@@ -9,13 +9,29 @@ import {
   CreateFileAttachmentSchema,
   UpdateAttachmentSchema,
   DownloadAttachmentSchema,
+  CreateLabelSchema,
+  UpdateLabelSchema,
+  UpdateBoardSchema,
+  UpdateProjectSchema,
+  CreateCustomFieldGroupSchema,
+  CreateWebhookSchema,
 } from "../src/schemas/requests.js";
+import {
+  formatConfig,
+  formatWebhook,
+  redactServiceUrl,
+} from "../src/lib/redact.js";
 import {
   BoardMembershipSchema,
   CardSchema,
   StopwatchSchema,
+  UserSchema,
 } from "../src/schemas/entities.js";
-import { resolveCustomFieldIds } from "../src/lib/custom-fields.js";
+import {
+  buildCustomFieldDefinitions,
+  resolveCustomFieldIds,
+} from "../src/lib/custom-fields.js";
+import { filterUsers } from "../src/operations/users.js";
 import {
   buildAttachmentDownloadPath,
   getAttachmentFilename,
@@ -132,6 +148,236 @@ describe("UpdateListSchema", () => {
   it("accepts list type updates", () => {
     const parsed = UpdateListSchema.parse({ type: "closed" });
     expect(parsed.type).toBe("closed");
+  });
+});
+
+describe("label position", () => {
+  it("leaves create position unset so the label can be appended", () => {
+    const parsed = CreateLabelSchema.parse({
+      boardId: "board-1",
+      name: "Bug",
+      color: "berry-red",
+    });
+    expect(parsed.position).toBeUndefined();
+  });
+
+  it("accepts position on update", () => {
+    const parsed = UpdateLabelSchema.parse({ position: 131072 });
+    expect(parsed.position).toBe(131072);
+  });
+});
+
+describe("UpdateBoardSchema", () => {
+  it("accepts board display settings", () => {
+    const parsed = UpdateBoardSchema.parse({
+      limitCardTypesToDefaultOne: true,
+      alwaysDisplayCardCreator: false,
+      expandTaskListsByDefault: true,
+    });
+    expect(parsed).toEqual({
+      limitCardTypesToDefaultOne: true,
+      alwaysDisplayCardCreator: false,
+      expandTaskListsByDefault: true,
+    });
+  });
+});
+
+describe("UpdateProjectSchema", () => {
+  it("accepts favorite, background, and owner settings", () => {
+    const parsed = UpdateProjectSchema.parse({
+      isFavorite: true,
+      backgroundType: "gradient",
+      backgroundGradient: "ocean-dive",
+      ownerProjectManagerId: "pm-1",
+    });
+    expect(parsed.backgroundGradient).toBe("ocean-dive");
+    expect(parsed.isFavorite).toBe(true);
+  });
+
+  it("allows clearing the background with null", () => {
+    const parsed = UpdateProjectSchema.parse({ backgroundType: null });
+    expect(parsed.backgroundType).toBeNull();
+  });
+
+  it("rejects unknown gradients", () => {
+    expect(() =>
+      UpdateProjectSchema.parse({ backgroundGradient: "neon-pink" })
+    ).toThrow();
+  });
+});
+
+describe("CreateCustomFieldGroupSchema", () => {
+  it("requires exactly one parent", () => {
+    expect(CreateCustomFieldGroupSchema.safeParse({ name: "X" }).success).toBe(false);
+    expect(
+      CreateCustomFieldGroupSchema.safeParse({
+        boardId: "b1",
+        cardId: "c1",
+        name: "X",
+      }).success
+    ).toBe(false);
+  });
+
+  it("requires a name for base groups and rejects baseCustomFieldGroupId", () => {
+    expect(
+      CreateCustomFieldGroupSchema.safeParse({ projectId: "p1" }).success
+    ).toBe(false);
+    expect(
+      CreateCustomFieldGroupSchema.safeParse({
+        projectId: "p1",
+        name: "Template",
+        baseCustomFieldGroupId: "base-1",
+      }).success
+    ).toBe(false);
+  });
+
+  it("accepts a board group from a base group without a name", () => {
+    const parsed = CreateCustomFieldGroupSchema.parse({
+      boardId: "b1",
+      baseCustomFieldGroupId: "base-1",
+    });
+    expect(parsed.position).toBe(65536);
+  });
+
+  it("requires name or baseCustomFieldGroupId for board/card groups", () => {
+    expect(CreateCustomFieldGroupSchema.safeParse({ cardId: "c1" }).success).toBe(
+      false
+    );
+  });
+});
+
+describe("buildCustomFieldDefinitions", () => {
+  it("nests own and inherited base fields under groups", () => {
+    const definitions = buildCustomFieldDefinitions(
+      [
+        {
+          id: "g2",
+          boardId: "b1",
+          cardId: null,
+          baseCustomFieldGroupId: "base-1",
+          position: 2,
+          name: null,
+          createdAt: "x",
+        },
+        {
+          id: "g1",
+          boardId: "b1",
+          cardId: null,
+          baseCustomFieldGroupId: null,
+          position: 1,
+          name: "Own",
+          createdAt: "x",
+        },
+      ],
+      [
+        { id: "f1", customFieldGroupId: "g1", position: 2, name: "B", createdAt: "x" },
+        { id: "f0", customFieldGroupId: "g1", position: 1, name: "A", createdAt: "x" },
+        { id: "f2", baseCustomFieldGroupId: "base-1", position: 1, name: "Base", createdAt: "x" },
+      ],
+      [{ id: "base-1", projectId: "p1", name: "Template" }]
+    );
+
+    expect(definitions.map((group) => group.id)).toEqual(["base-1", "g1", "g2"]);
+    expect(definitions[1].fields.map((field) => field.id)).toEqual(["f0", "f1"]);
+    expect(definitions[2]).toMatchObject({
+      kind: "board",
+      name: "Template",
+      fields: [{ id: "f2" }],
+    });
+  });
+});
+
+describe("CreateWebhookSchema", () => {
+  it("joins event arrays into a comma-separated string", () => {
+    const parsed = CreateWebhookSchema.parse({
+      name: "Hook",
+      url: "https://example.com/hook",
+      events: ["cardCreate", "cardUpdate"],
+    });
+    expect(parsed.events).toBe("cardCreate,cardUpdate");
+  });
+
+  it("passes null through to clear events", () => {
+    const parsed = CreateWebhookSchema.parse({
+      name: "Hook",
+      url: "https://example.com/hook",
+      events: null,
+    });
+    expect(parsed.events).toBeNull();
+  });
+});
+
+describe("redaction", () => {
+  it("redacts notification service URLs", () => {
+    expect(redactServiceUrl("tgram://123456:SECRET/987654")).toBe("tgram://***7654");
+    expect(redactServiceUrl("mailto://a")).toBe("mailto://***");
+    expect(redactServiceUrl("not a url")).toBe("***");
+  });
+
+  it("never exposes webhook access tokens or the SMTP password", () => {
+    const webhook = formatWebhook({
+      id: "w1",
+      name: "Hook",
+      url: "https://example.com",
+      accessToken: "tok-secret",
+      events: ["cardCreate"],
+      excludedEvents: "userCreate, userUpdate",
+    });
+    expect(JSON.stringify(webhook)).not.toContain("tok-secret");
+    expect(webhook.hasAccessToken).toBe(true);
+    expect(webhook.excludedEvents).toEqual(["userCreate", "userUpdate"]);
+
+    const config = formatConfig({ smtpHost: "smtp", smtpPassword: "pw-secret" });
+    expect(JSON.stringify(config)).not.toContain("pw-secret");
+    expect(config.hasSmtpPassword).toBe(true);
+  });
+});
+
+describe("UserSchema", () => {
+  it("accepts null email/username for non-admin views", () => {
+    const parsed = UserSchema.parse({
+      id: "user-1",
+      name: "Jane",
+      email: null,
+      username: null,
+      role: "boardUser",
+      organization: null,
+      isDeactivated: false,
+      avatarUrl: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: null,
+    });
+    expect(parsed.email).toBeNull();
+    expect(parsed.role).toBe("boardUser");
+  });
+
+  it("tolerates unknown roles", () => {
+    const parsed = UserSchema.parse({
+      id: "user-1",
+      name: "Jane",
+      role: "superUser",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+    expect(parsed.role).toBe("superUser");
+  });
+});
+
+describe("filterUsers", () => {
+  const users = [
+    { id: "1", name: "Jane Doe", username: "jdoe", email: "jane@example.com", createdAt: "x" },
+    { id: "2", name: "Bob", username: null, email: null, createdAt: "x" },
+  ];
+
+  it("returns everyone without a search term", () => {
+    expect(filterUsers(users)).toHaveLength(2);
+    expect(filterUsers(users, "  ")).toHaveLength(2);
+  });
+
+  it("matches name, username, and email case-insensitively", () => {
+    expect(filterUsers(users, "JANE").map((u) => u.id)).toEqual(["1"]);
+    expect(filterUsers(users, "jdo").map((u) => u.id)).toEqual(["1"]);
+    expect(filterUsers(users, "example.com").map((u) => u.id)).toEqual(["1"]);
+    expect(filterUsers(users, "bob").map((u) => u.id)).toEqual(["2"]);
   });
 });
 

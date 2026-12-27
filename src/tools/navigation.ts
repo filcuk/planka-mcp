@@ -173,6 +173,7 @@ export const getBoardTool = defineTool("read", {
         id: label.id,
         name: label.name,
         color: label.color,
+        position: label.position,
       })),
       lists: details.lists
         .filter((list) => shouldIncludeList(list, params.includeSystemLists))
