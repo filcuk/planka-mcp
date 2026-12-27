@@ -49,10 +49,14 @@ Alternatively, create a GitHub Release (or run the **Publish** workflow manually
 
 The **Publish** workflow (`.github/workflows/publish.yml`) runs on release and `workflow_dispatch`. It publishes to both registries after `npm ci` and tests pass.
 
-Add an npm **Automation** token as a repository secret:
+npm uses **Trusted Publishing** (OIDC), so no npm token or `NPM_TOKEN` secret is needed. One-time setup on npmjs.com:
 
-1. [npmjs.com → Access Tokens](https://www.npmjs.com/settings/~tokens) → **Generate New Token** → **Granular Access Token** (or Classic **Automation**).
-2. Grant **Read and write** for the `@filcuk` scope (or this package).
-3. GitHub repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret** → name: `NPM_TOKEN`, value: the token.
+1. [npmjs.com](https://www.npmjs.com/package/@filcuk/planka-mcp) → package **Settings** → **Trusted Publisher** → **GitHub Actions**.
+2. Organization or user: `filcuk`, repository: `planka-mcp`, workflow filename: `publish.yml` (leave environment empty).
+3. Optional: under **Publishing access**, require two-factor authentication and disallow tokens, so only the workflow can publish.
 
-GitHub Packages uses the built-in `GITHUB_TOKEN` (no extra secret). If `NPM_TOKEN` is missing, the npm publish step fails.
+The workflow needs `id-token: write` and npm 11.5.1 or later (it upgrades npm before publishing). Provenance is attached automatically.
+
+GitHub Packages uses the built-in `GITHUB_TOKEN` and `npm run publish:github`. The registry must be passed explicitly because `publishConfig` and the repo `.npmrc` point `@filcuk` at npmjs.org.
+
+To publish a version whose release already exists, run the **Publish** workflow manually (`workflow_dispatch`) on the branch or tag that contains the fixed workflow. Re-running an old run reuses the workflow file from that run's tag.

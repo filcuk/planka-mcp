@@ -8,6 +8,8 @@ on:
 permissions:
   contents: read
   packages: write
+  # npm Trusted Publishing (OIDC): no long-lived NPM_TOKEN secret needed.
+  id-token: write
 
 jobs:
   publish:
@@ -17,29 +19,29 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
+
+      # Trusted Publishing requires npm >= 11.5.1.
+      - run: npm install -g npm@^11.5.1
 
       - run: npm ci
       - run: npm run test:run
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          registry-url: https://registry.npmjs.org
-          scope: "@filcuk"
-
+      # Authenticates via OIDC using the trusted publisher configured on npmjs.com
+      # (package settings -> Trusted Publisher -> GitHub Actions, workflow publish.yml).
+      # Provenance is generated automatically.
       - name: Publish to npm
-        run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
 
+      # package.json publishConfig and the repo .npmrc both point @filcuk at npmjs.org,
+      # so pass the GitHub registry explicitly (same as `npm run publish:github`).
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           registry-url: https://npm.pkg.github.com
           scope: "@filcuk"
 
       - name: Publish to GitHub Packages
-        run: npm publish
+        run: npm run publish:github
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
