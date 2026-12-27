@@ -306,6 +306,16 @@ export const CustomFieldGroupSchema = z.object({
 });
 export type CustomFieldGroup = z.infer<typeof CustomFieldGroupSchema>;
 
+// Project-level template group; board/card groups can reference it.
+export const BaseCustomFieldGroupSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  createdAt: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+export type BaseCustomFieldGroup = z.infer<typeof BaseCustomFieldGroupSchema>;
+
 export const CustomFieldSchema = z.object({
   id: z.string(),
   baseCustomFieldGroupId: z.string().nullable().optional(),

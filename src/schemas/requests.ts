@@ -262,6 +262,79 @@ export const ClearCustomFieldValueSchema = z.object({
 });
 export type ClearCustomFieldValueInput = z.input<typeof ClearCustomFieldValueSchema>;
 
+// Custom field definitions. Exactly one parent decides the group scope:
+// projectId -> base (project template) group, boardId -> board group, cardId -> card group.
+export const CreateCustomFieldGroupSchema = z
+  .object({
+    projectId: z.string().optional(),
+    boardId: z.string().optional(),
+    cardId: z.string().optional(),
+    name: z.string().min(1).max(128).optional(),
+    baseCustomFieldGroupId: z.string().optional(),
+    position: z.number().min(0).optional().default(65536),
+  })
+  .superRefine((value, ctx) => {
+    const parents = [value.projectId, value.boardId, value.cardId].filter(
+      (id) => id !== undefined
+    );
+    if (parents.length !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide exactly one of projectId, boardId, or cardId",
+      });
+      return;
+    }
+    if (value.projectId !== undefined) {
+      if (!value.name) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["name"],
+          message: "name is required for project (base) groups",
+        });
+      }
+      if (value.baseCustomFieldGroupId !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["baseCustomFieldGroupId"],
+          message: "baseCustomFieldGroupId only applies to board or card groups",
+        });
+      }
+    } else if (!value.name && !value.baseCustomFieldGroupId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide name or baseCustomFieldGroupId",
+      });
+    }
+  });
+export type CreateCustomFieldGroupInput = z.input<typeof CreateCustomFieldGroupSchema>;
+
+export const UpdateCustomFieldGroupSchema = z.object({
+  name: z.string().min(1).max(128).nullable().optional(),
+  position: z.number().min(0).optional(),
+});
+export type UpdateCustomFieldGroupInput = z.input<typeof UpdateCustomFieldGroupSchema>;
+
+export const UpdateBaseCustomFieldGroupSchema = z.object({
+  name: z.string().min(1).max(128),
+});
+export type UpdateBaseCustomFieldGroupInput = z.input<
+  typeof UpdateBaseCustomFieldGroupSchema
+>;
+
+export const CreateCustomFieldSchema = z.object({
+  name: z.string().min(1).max(128),
+  position: z.number().min(0).optional().default(65536),
+  showOnFrontOfCard: z.boolean().optional(),
+});
+export type CreateCustomFieldInput = z.input<typeof CreateCustomFieldSchema>;
+
+export const UpdateCustomFieldSchema = z.object({
+  name: z.string().min(1).max(128).optional(),
+  position: z.number().min(0).optional(),
+  showOnFrontOfCard: z.boolean().optional(),
+});
+export type UpdateCustomFieldInput = z.input<typeof UpdateCustomFieldSchema>;
+
 // Card membership requests
 export const AddCardMemberSchema = z.object({
   cardId: z.string(),

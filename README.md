@@ -10,7 +10,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Optimized** for agent workflows: combined operations, sensible defaults
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
-- **43 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
+- **48 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
 - Includes example agent rules
 
 ## Setup
@@ -93,6 +93,8 @@ To rotate or revoke a key, use the same user management UI or update the user vi
         "planka_delete_board_member",
         "planka_delete_card",
         "planka_delete_comment",
+        "planka_delete_custom_field",
+        "planka_delete_custom_field_group",
         "planka_delete_label",
         "planka_delete_list",
         "planka_delete_project",
@@ -269,8 +271,13 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
+| `planka_get_custom_fields` | Get custom field groups and fields (with IDs) for a project, board, or card | On |
+| `planka_modify_custom_field_groups` | Create or update custom field groups (project base, board, or card) | On |
+| `planka_modify_custom_fields` | Create or update custom field definitions | On |
 | `planka_set_custom_field_value` | Set a custom field value by name | On |
 | `planka_clear_custom_field_value` | Clear a custom field value | Blocked |
+| `planka_delete_custom_field_group` | Delete a custom field group with its fields and values | Blocked |
+| `planka_delete_custom_field` | Delete a custom field definition and its values | Blocked |
 
 ### Discovery
 

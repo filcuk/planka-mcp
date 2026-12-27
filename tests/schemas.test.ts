@@ -13,6 +13,7 @@ import {
   UpdateLabelSchema,
   UpdateBoardSchema,
   UpdateProjectSchema,
+  CreateCustomFieldGroupSchema,
 } from "../src/schemas/requests.js";
 import {
   BoardMembershipSchema,
@@ -20,7 +21,10 @@ import {
   StopwatchSchema,
   UserSchema,
 } from "../src/schemas/entities.js";
-import { resolveCustomFieldIds } from "../src/lib/custom-fields.js";
+import {
+  buildCustomFieldDefinitions,
+  resolveCustomFieldIds,
+} from "../src/lib/custom-fields.js";
 import { filterUsers } from "../src/operations/users.js";
 import {
   buildAttachmentDownloadPath,
@@ -193,6 +197,87 @@ describe("UpdateProjectSchema", () => {
     expect(() =>
       UpdateProjectSchema.parse({ backgroundGradient: "neon-pink" })
     ).toThrow();
+  });
+});
+
+describe("CreateCustomFieldGroupSchema", () => {
+  it("requires exactly one parent", () => {
+    expect(CreateCustomFieldGroupSchema.safeParse({ name: "X" }).success).toBe(false);
+    expect(
+      CreateCustomFieldGroupSchema.safeParse({
+        boardId: "b1",
+        cardId: "c1",
+        name: "X",
+      }).success
+    ).toBe(false);
+  });
+
+  it("requires a name for base groups and rejects baseCustomFieldGroupId", () => {
+    expect(
+      CreateCustomFieldGroupSchema.safeParse({ projectId: "p1" }).success
+    ).toBe(false);
+    expect(
+      CreateCustomFieldGroupSchema.safeParse({
+        projectId: "p1",
+        name: "Template",
+        baseCustomFieldGroupId: "base-1",
+      }).success
+    ).toBe(false);
+  });
+
+  it("accepts a board group from a base group without a name", () => {
+    const parsed = CreateCustomFieldGroupSchema.parse({
+      boardId: "b1",
+      baseCustomFieldGroupId: "base-1",
+    });
+    expect(parsed.position).toBe(65536);
+  });
+
+  it("requires name or baseCustomFieldGroupId for board/card groups", () => {
+    expect(CreateCustomFieldGroupSchema.safeParse({ cardId: "c1" }).success).toBe(
+      false
+    );
+  });
+});
+
+describe("buildCustomFieldDefinitions", () => {
+  it("nests own and inherited base fields under groups", () => {
+    const definitions = buildCustomFieldDefinitions(
+      [
+        {
+          id: "g2",
+          boardId: "b1",
+          cardId: null,
+          baseCustomFieldGroupId: "base-1",
+          position: 2,
+          name: null,
+          createdAt: "x",
+        },
+        {
+          id: "g1",
+          boardId: "b1",
+          cardId: null,
+          baseCustomFieldGroupId: null,
+          position: 1,
+          name: "Own",
+          createdAt: "x",
+        },
+      ],
+      [
+        { id: "f1", customFieldGroupId: "g1", position: 2, name: "B", createdAt: "x" },
+        { id: "f0", customFieldGroupId: "g1", position: 1, name: "A", createdAt: "x" },
+        { id: "f2", baseCustomFieldGroupId: "base-1", position: 1, name: "Base", createdAt: "x" },
+      ],
+      [{ id: "base-1", projectId: "p1", name: "Template" }]
+    );
+
+    expect(definitions.map((group) => group.id)).toEqual(["base-1", "g1", "g2"]);
+    expect(definitions[1].fields.map((field) => field.id)).toEqual(["f0", "f1"]);
+    expect(definitions[2]).toMatchObject({
+      kind: "board",
+      name: "Template",
+      fields: [{ id: "f2" }],
+    });
   });
 });
 

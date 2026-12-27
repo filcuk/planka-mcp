@@ -18,6 +18,7 @@ import {
   CardMembershipSchema,
   BoardMembershipSchema,
   CustomFieldGroupSchema,
+  BaseCustomFieldGroupSchema,
   CustomFieldSchema,
   CustomFieldValueSchema,
   ActionSchema,
@@ -86,6 +87,18 @@ export const CardMembershipResponse = SingleItemResponse(CardMembershipSchema);
 export const BoardMembershipResponse = SingleItemResponse(BoardMembershipSchema);
 
 export const AttachmentResponse = SingleItemResponse(AttachmentSchema);
+
+export const CustomFieldGroupResponse = SingleItemResponse(CustomFieldGroupSchema);
+export const BaseCustomFieldGroupResponse = SingleItemResponse(
+  BaseCustomFieldGroupSchema
+);
+export const CustomFieldResponse = SingleItemResponse(CustomFieldSchema);
+export const ProjectCustomFieldsIncludedSchema = z
+  .object({
+    baseCustomFieldGroups: z.array(BaseCustomFieldGroupSchema).optional(),
+    customFields: z.array(CustomFieldSchema).optional(),
+  })
+  .passthrough();
 
 export const CustomFieldValueResponse = SingleItemResponse(
   CustomFieldValueSchema

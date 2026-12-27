@@ -106,6 +106,21 @@ describe("tool metadata", () => {
     expect(tool?.defaultEnabled).toBe(false);
   });
 
+  it("custom field definition tools have expected categories", () => {
+    const expected: Record<string, [string, boolean]> = {
+      planka_get_custom_fields: ["read", true],
+      planka_modify_custom_field_groups: ["modify", true],
+      planka_modify_custom_fields: ["modify", true],
+      planka_delete_custom_field_group: ["delete", false],
+      planka_delete_custom_field: ["delete", false],
+    };
+    for (const [name, [category, enabled]] of Object.entries(expected)) {
+      const tool = allTools.find((t) => t.name === name);
+      expect(tool?.category, name).toBe(category);
+      expect(tool?.defaultEnabled, name).toBe(enabled);
+    }
+  });
+
   it("planka_get_users is a default-enabled read tool", () => {
     const tool = allTools.find((t) => t.name === "planka_get_users");
     expect(tool?.category).toBe("read");

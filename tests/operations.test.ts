@@ -30,6 +30,11 @@ import { sortList, moveListCards } from "../src/operations/lists.js";
 import { modifyListsTool } from "../src/tools/lists.js";
 import { duplicateCard } from "../src/operations/cards.js";
 import { markCardNotificationsRead } from "../src/operations/notifications.js";
+import {
+  createCustomField,
+  createCustomFieldGroup,
+} from "../src/operations/custom-fields.js";
+import { modifyCustomFieldGroupsTool } from "../src/tools/custom-fields.js";
 
 const listFixture = {
   id: "list-1",
@@ -365,5 +370,78 @@ describe("markCardNotificationsRead", () => {
 
     expect(mockPost).toHaveBeenCalledWith("/api/cards/c1/read-notifications", {});
     expect(notifications).toHaveLength(1);
+  });
+});
+
+describe("custom field definition operations", () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+  });
+
+  const group = {
+    id: "g1",
+    boardId: "b1",
+    cardId: null,
+    baseCustomFieldGroupId: null,
+    position: 65536,
+    name: "Details",
+    createdAt: "2024-01-01T00:00:00.000Z",
+  };
+
+  it("creates a base group under the project", async () => {
+    mockPost.mockResolvedValue({
+      item: { id: "base-1", projectId: "p1", name: "Template", createdAt: null, updatedAt: null },
+    });
+
+    await createCustomFieldGroup({ projectId: "p1", name: "Template" });
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/api/projects/p1/base-custom-field-groups",
+      { name: "Template" }
+    );
+  });
+
+  it("creates a board group with position and name", async () => {
+    mockPost.mockResolvedValue({ item: group });
+
+    await createCustomFieldGroup({ boardId: "b1", name: "Details" });
+
+    expect(mockPost).toHaveBeenCalledWith("/api/boards/b1/custom-field-groups", {
+      position: 65536,
+      name: "Details",
+    });
+  });
+
+  it("creates a field in a base group", async () => {
+    mockPost.mockResolvedValue({
+      item: {
+        id: "f1",
+        baseCustomFieldGroupId: "base-1",
+        customFieldGroupId: null,
+        position: 65536,
+        name: "Estimate",
+        showOnFrontOfCard: true,
+        createdAt: "2024-01-01T00:00:00.000Z",
+      },
+    });
+
+    await createCustomField(
+      { baseCustomFieldGroupId: "base-1" },
+      { name: "Estimate", showOnFrontOfCard: true }
+    );
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/api/base-custom-field-groups/base-1/custom-fields",
+      { name: "Estimate", position: 65536, showOnFrontOfCard: true }
+    );
+  });
+
+  it("tool rejects create without a parent before calling the API", async () => {
+    const result = await modifyCustomFieldGroupsTool.handler({
+      action: "create",
+      name: "Orphan",
+    });
+    expect(result.isError).toBe(true);
+    expect(mockPost).not.toHaveBeenCalled();
   });
 });
