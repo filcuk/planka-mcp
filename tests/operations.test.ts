@@ -28,6 +28,8 @@ import { removeCardLabelsTool } from "../src/tools/labels.js";
 import { removeCardMembersTool } from "../src/tools/memberships.js";
 import { sortList, moveListCards } from "../src/operations/lists.js";
 import { modifyListsTool } from "../src/tools/lists.js";
+import { duplicateCard } from "../src/operations/cards.js";
+import { markCardNotificationsRead } from "../src/operations/notifications.js";
 
 const listFixture = {
   id: "list-1",
@@ -295,5 +297,73 @@ describe("remove tools success counts", () => {
     expect(payload.success).toBe(false);
     expect(payload.failures).toHaveLength(2);
     expect(result.isError).toBe(true);
+  });
+});
+
+describe("duplicateCard", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPost.mockReset();
+  });
+
+  it("places the copy directly below the original by default", async () => {
+    mockGet.mockResolvedValue({ item: cardFixture("c1", "Alpha", 65536) });
+    mockPost.mockResolvedValue({ item: cardFixture("c2", "Alpha", 65537) });
+
+    const card = await duplicateCard({ cardId: "c1" });
+
+    expect(mockGet).toHaveBeenCalledWith("/api/cards/c1");
+    expect(mockPost).toHaveBeenCalledWith("/api/cards/c1/duplicate", {
+      position: 65537,
+    });
+    expect(card.id).toBe("c2");
+  });
+
+  it("uses top of target list without fetching the original", async () => {
+    mockPost.mockResolvedValue({ item: cardFixture("c2", "Copy", 65536) });
+
+    await duplicateCard({ cardId: "c1", listId: "list-2", name: "Copy" });
+
+    expect(mockGet).not.toHaveBeenCalled();
+    expect(mockPost).toHaveBeenCalledWith("/api/cards/c1/duplicate", {
+      position: 65536,
+      name: "Copy",
+      listId: "list-2",
+    });
+  });
+});
+
+describe("markCardNotificationsRead", () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+  });
+
+  it("returns notifications marked read for the card", async () => {
+    mockPost.mockResolvedValue({
+      item: cardFixture("c1", "Alpha", 65536),
+      included: {
+        notifications: [
+          {
+            id: "n1",
+            userId: "user-1",
+            creatorUserId: "user-2",
+            boardId: "board-1",
+            cardId: "c1",
+            commentId: null,
+            actionId: "a1",
+            type: "commentCard",
+            data: {},
+            isRead: true,
+            createdAt: "2024-01-01T00:00:00.000Z",
+            updatedAt: null,
+          },
+        ],
+      },
+    });
+
+    const notifications = await markCardNotificationsRead("c1");
+
+    expect(mockPost).toHaveBeenCalledWith("/api/cards/c1/read-notifications", {});
+    expect(notifications).toHaveLength(1);
   });
 });

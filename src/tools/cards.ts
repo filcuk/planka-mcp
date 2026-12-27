@@ -6,6 +6,7 @@ import {
   getCardView,
   updateCard,
   moveCard,
+  duplicateCard,
   deleteCard,
 } from "../operations/cards.js";
 import { createTasks } from "../operations/tasks.js";
@@ -368,6 +369,87 @@ export const moveCardTool = defineTool("modify", {
   },
 });
 
+export const duplicateCardTool = defineTool("modify", {
+  name: "planka_duplicate_card",
+  description:
+    "Duplicate a card with its tasks, labels, members, attachments, and custom fields. By default the copy is placed directly below the original in the same list.",
+  inputSchema: {
+    type: "object" as const,
+    properties: {
+      cardId: {
+        type: "string",
+        description: "The card ID to duplicate",
+      },
+      name: {
+        type: "string",
+        description: "Name for the copy (defaults to PLANKA's naming)",
+      },
+      listId: {
+        type: "string",
+        description: "Target list ID (defaults to the original card's list)",
+      },
+      boardId: {
+        type: "string",
+        description: "Target board ID (for cross-board duplicates; requires listId)",
+      },
+      position: {
+        type: "number",
+        description:
+          "Position in the target list (lower = higher). Default: below the original, or top of listId",
+      },
+    },
+    required: ["cardId"],
+  },
+  handler: async (params: {
+    cardId: string;
+    name?: string;
+    listId?: string;
+    boardId?: string;
+    position?: number;
+  }) => {
+    try {
+      if (params.boardId && !params.listId) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: "Error: listId is required when boardId is provided",
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const card = await duplicateCard(params);
+
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify(
+              {
+                success: true,
+                sourceCardId: params.cardId,
+                card: {
+                  id: card.id,
+                  name: card.name,
+                  listId: card.listId,
+                  boardId: card.boardId,
+                  position: card.position,
+                },
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return handleError(error);
+    }
+  },
+});
+
 export const deleteCardTool = defineTool("delete", {
   name: "planka_delete_card",
   description: "Permanently delete a card. This cannot be undone.",
@@ -411,5 +493,6 @@ export const cardTools = [
   getCardTool,
   updateCardTool,
   moveCardTool,
+  duplicateCardTool,
   deleteCardTool,
 ];

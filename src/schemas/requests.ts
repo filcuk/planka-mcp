@@ -47,6 +47,15 @@ export const MoveCardSchema = z.object({
 });
 export type MoveCardInput = z.input<typeof MoveCardSchema>;
 
+export const DuplicateCardSchema = z.object({
+  cardId: z.string(),
+  name: z.string().min(1).max(1024).optional(),
+  listId: z.string().optional(),
+  boardId: z.string().optional(),
+  position: z.number().min(0).optional(),
+});
+export type DuplicateCardInput = z.input<typeof DuplicateCardSchema>;
+
 // Task requests
 export const UpdateTaskSchema = z.object({
   name: z.string().min(1).optional(),

@@ -10,7 +10,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Optimized** for agent workflows: combined operations, sensible defaults
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
-- **42 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
+- **43 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
 - Includes example agent rules
 
 ## Setup
@@ -198,6 +198,7 @@ npx planka-mcp-http
 | `planka_create_card` | Create a card (optionally with tasks) | On |
 | `planka_update_card` | Update card properties, subscription, stopwatch | On |
 | `planka_move_card` | Move card to different list/position | On |
+| `planka_duplicate_card` | Duplicate a card with tasks, labels, members, attachments, custom fields | On |
 | `planka_get_card` | Get card details with tasks, comments, members, attachments | On |
 | `planka_search_cards` | Search/filter cards in a list (with cursor pagination) | On |
 | `planka_delete_card` | Delete a card | Blocked |
@@ -235,7 +236,7 @@ npx planka-mcp-http
 | Tool | Description | Default |
 |------|-------------|---------|
 | `planka_get_notifications` | Get unread notifications for the agent user | On |
-| `planka_mark_notifications_read` | Mark one or all notifications as read | On |
+| `planka_mark_notifications_read` | Mark one notification, all of a card's notifications, or all as read | On |
 
 ### Lists
 

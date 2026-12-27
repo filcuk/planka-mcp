@@ -4,6 +4,7 @@
 import {
   getNotifications,
   markAllNotificationsRead,
+  markCardNotificationsRead,
   markNotificationRead,
 } from "../operations/notifications.js";
 import { NotificationType } from "../schemas/entities.js";
@@ -106,7 +107,7 @@ export const getNotificationsTool = defineTool("read", {
 export const markNotificationsReadTool = defineTool("modify", {
   name: "planka_mark_notifications_read",
   description:
-    "Mark notifications as read after handling them. Pass notificationId for one notification, or markAll=true to clear the entire inbox.",
+    "Mark notifications as read after handling them. Pass notificationId for one notification, cardId for every notification on a card, or markAll=true to clear the entire inbox.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -114,13 +115,21 @@ export const markNotificationsReadTool = defineTool("modify", {
         type: "string",
         description: "ID of a single notification to mark as read",
       },
+      cardId: {
+        type: "string",
+        description: "Mark all notifications for this card as read",
+      },
       markAll: {
         type: "boolean",
         description: "Mark all unread notifications as read",
       },
     },
   },
-  handler: async (params: { notificationId?: string; markAll?: boolean }) => {
+  handler: async (params: {
+    notificationId?: string;
+    cardId?: string;
+    markAll?: boolean;
+  }) => {
     try {
       if (params.markAll) {
         const notifications = await markAllNotificationsRead();
@@ -141,12 +150,32 @@ export const markNotificationsReadTool = defineTool("modify", {
         };
       }
 
+      if (params.cardId) {
+        const notifications = await markCardNotificationsRead(params.cardId);
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: JSON.stringify(
+                {
+                  success: true,
+                  cardId: params.cardId,
+                  markedReadCount: notifications.length,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
       if (!params.notificationId) {
         return {
           content: [
             {
               type: "text" as const,
-              text: "Error: Provide notificationId or set markAll to true",
+              text: "Error: Provide notificationId, cardId, or set markAll to true",
             },
           ],
           isError: true,

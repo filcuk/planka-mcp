@@ -71,6 +71,15 @@ export const CommentsResponse = MultiItemResponse(CommentSchema);
 
 export const NotificationResponse = SingleItemResponse(NotificationSchema);
 export const NotificationsResponse = MultiItemResponse(NotificationSchema);
+export const CardNotificationsReadResponse = z.object({
+  item: CardSchema,
+  included: z
+    .object({
+      notifications: z.array(NotificationSchema).optional(),
+    })
+    .passthrough()
+    .optional(),
+});
 
 export const CardLabelResponse = SingleItemResponse(CardLabelSchema);
 export const CardMembershipResponse = SingleItemResponse(CardMembershipSchema);

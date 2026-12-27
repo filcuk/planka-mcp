@@ -19,10 +19,12 @@ import {
   CreateCardSchema,
   UpdateCardSchema,
   MoveCardSchema,
+  DuplicateCardSchema,
   SearchCardsSchema,
   CreateCardInput,
   UpdateCardInput,
   MoveCardInput,
+  DuplicateCardInput,
   SearchCardsInput,
 } from "../schemas/requests.js";
 import { CardResponse, CardsResponse, CardIncludedSchema } from "../schemas/responses.js";
@@ -131,6 +133,39 @@ export async function updateCard(
   const response = await plankaClient.patch<unknown>(
     `/api/cards/${cardId}`,
     validated
+  );
+
+  const parsed = CardResponse.parse(response);
+  return parsed.item;
+}
+
+/**
+ * Duplicate a card with its tasks, labels, members, attachments, and custom fields.
+ * Without listId/position, the copy is placed directly below the original.
+ */
+export async function duplicateCard(input: DuplicateCardInput): Promise<Card> {
+  const validated = DuplicateCardSchema.parse(input);
+
+  let position = validated.position;
+  if (position === undefined) {
+    if (validated.listId) {
+      position = 65536;
+    } else {
+      const original = CardResponse.parse(
+        await plankaClient.get<unknown>(`/api/cards/${validated.cardId}`)
+      ).item;
+      position = original.position + 1;
+    }
+  }
+
+  const response = await plankaClient.post<unknown>(
+    `/api/cards/${validated.cardId}/duplicate`,
+    {
+      position,
+      ...(validated.name !== undefined && { name: validated.name }),
+      ...(validated.listId !== undefined && { listId: validated.listId }),
+      ...(validated.boardId !== undefined && { boardId: validated.boardId }),
+    }
   );
 
   const parsed = CardResponse.parse(response);
