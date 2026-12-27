@@ -5,15 +5,16 @@ import {
 } from "../src/schemas/entities.js";
 import { PlankaNotFoundError } from "../src/errors.js";
 
-const { mockGet, mockDelete } = vi.hoisted(() => ({
+const { mockGet, mockPost, mockDelete } = vi.hoisted(() => ({
   mockGet: vi.fn(),
+  mockPost: vi.fn(),
   mockDelete: vi.fn(),
 }));
 
 vi.mock("../src/client.js", () => ({
   plankaClient: {
     get: mockGet,
-    post: vi.fn(),
+    post: mockPost,
     patch: vi.fn(),
     delete: mockDelete,
     postForm: vi.fn(),
@@ -25,6 +26,86 @@ import { getCommentsForCard } from "../src/operations/comments.js";
 import { getBoardMembers } from "../src/operations/boards.js";
 import { removeCardLabelsTool } from "../src/tools/labels.js";
 import { removeCardMembersTool } from "../src/tools/memberships.js";
+import { sortList, moveListCards } from "../src/operations/lists.js";
+import { modifyListsTool } from "../src/tools/lists.js";
+
+const listFixture = {
+  id: "list-1",
+  boardId: "board-1",
+  type: "active",
+  name: "To Do",
+  position: 65536,
+  color: null,
+  createdAt: "2024-01-01T00:00:00.000Z",
+  updatedAt: null,
+};
+
+const cardFixture = (id: string, name: string, position: number) => ({
+  id,
+  boardId: "board-1",
+  listId: "list-1",
+  name,
+  description: null,
+  position,
+  type: "project",
+  dueDate: null,
+  isDueCompleted: false,
+  isClosed: false,
+  coverAttachmentId: null,
+  createdAt: "2024-01-01T00:00:00.000Z",
+});
+
+describe("list bulk operations", () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+  });
+
+  it("sortList posts fieldName/order and returns cards by position", async () => {
+    mockPost.mockResolvedValue({
+      item: listFixture,
+      included: {
+        cards: [cardFixture("c2", "Beta", 131072), cardFixture("c1", "Alpha", 65536)],
+      },
+    });
+
+    const result = await sortList("list-1", { fieldName: "name", order: "asc" });
+
+    expect(mockPost).toHaveBeenCalledWith("/api/lists/list-1/sort", {
+      fieldName: "name",
+      order: "asc",
+    });
+    expect(result.cards.map((c) => c.id)).toEqual(["c1", "c2"]);
+  });
+
+  it("moveListCards maps targetListId to the API listId field", async () => {
+    mockPost.mockResolvedValue({
+      item: listFixture,
+      included: { cards: [cardFixture("c1", "Alpha", 65536)], actions: [] },
+    });
+
+    const result = await moveListCards("list-1", { targetListId: "archive-1" });
+
+    expect(mockPost).toHaveBeenCalledWith("/api/lists/list-1/move-cards", {
+      listId: "archive-1",
+    });
+    expect(result.cards).toHaveLength(1);
+  });
+
+  it("planka_modify_lists sort requires sortBy", async () => {
+    const result = await modifyListsTool.handler({ action: "sort", listId: "list-1" });
+    expect(result.isError).toBe(true);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("planka_modify_lists move_cards requires targetListId", async () => {
+    const result = await modifyListsTool.handler({
+      action: "move_cards",
+      listId: "list-1",
+    });
+    expect(result.isError).toBe(true);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+});
 
 describe("CommentSchema", () => {
   it("parses a comment with null userId", () => {

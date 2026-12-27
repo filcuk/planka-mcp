@@ -100,6 +100,12 @@ describe("tool metadata", () => {
     expect(listed).toEqual(getDefaultDisabledToolNames(allTools));
   });
 
+  it("planka_clear_list is a blocked delete tool", () => {
+    const tool = allTools.find((t) => t.name === "planka_clear_list");
+    expect(tool?.category).toBe("delete");
+    expect(tool?.defaultEnabled).toBe(false);
+  });
+
   it("planka_get_users is a default-enabled read tool", () => {
     const tool = allTools.find((t) => t.name === "planka_get_users");
     expect(tool?.category).toBe("read");

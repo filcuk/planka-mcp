@@ -46,6 +46,16 @@ export const ProjectsResponse = MultiItemResponse(ProjectSchema);
 export const BoardResponse = SingleItemResponse(BoardSchema);
 
 export const ListResponse = SingleItemResponse(ListSchema);
+// sort / move-cards return the list plus the affected cards in `included`.
+export const ListWithCardsResponse = z.object({
+  item: ListSchema,
+  included: z
+    .object({
+      cards: z.array(CardSchema).optional(),
+    })
+    .passthrough()
+    .optional(),
+});
 
 export const CardResponse = SingleItemResponse(CardSchema);
 export const CardsResponse = MultiItemResponse(CardSchema);

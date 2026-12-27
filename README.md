@@ -10,7 +10,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Optimized** for agent workflows: combined operations, sensible defaults
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
-- **41 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
+- **42 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
 - Includes example agent rules
 
 ## Setup
@@ -87,6 +87,7 @@ To rotate or revoke a key, use the same user management UI or update the user vi
       },
       "disabledTools": [
         "planka_clear_custom_field_value",
+        "planka_clear_list",
         "planka_delete_attachment",
         "planka_delete_board",
         "planka_delete_board_member",
@@ -240,8 +241,9 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_modify_lists` | Create or update lists | On |
+| `planka_modify_lists` | Create or update lists; sort a list's cards; move a closed list's cards to archive | On |
 | `planka_delete_list` | Delete a list | Blocked |
+| `planka_clear_list` | Delete all cards in a trash list | Blocked |
 
 ### Members
 

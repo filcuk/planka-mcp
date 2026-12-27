@@ -134,6 +134,17 @@ export const UpdateListSchema = z.object({
 });
 export type UpdateListInput = z.input<typeof UpdateListSchema>;
 
+export const SortListSchema = z.object({
+  fieldName: z.enum(["name", "dueDate", "createdAt"]),
+  order: z.enum(["asc", "desc"]).optional(),
+});
+export type SortListInput = z.input<typeof SortListSchema>;
+
+export const MoveListCardsSchema = z.object({
+  targetListId: z.string().min(1, "targetListId required"),
+});
+export type MoveListCardsInput = z.input<typeof MoveListCardsSchema>;
+
 // Attachment requests
 export const CreateLinkAttachmentSchema = z.object({
   cardId: z.string(),
