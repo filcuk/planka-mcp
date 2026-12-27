@@ -41,6 +41,28 @@ function byPosition<T extends { position?: number }>(a: T, b: T): number {
 }
 
 /**
+ * Find a field by name (case-insensitive) across group definitions, returning
+ * the IDs needed for the card custom-field-value endpoints. Base groups are
+ * skipped: values always attach to a board/card group.
+ */
+export function findCustomFieldByName(
+  definitions: CustomFieldGroupDefinition[],
+  fieldName: string
+): { customFieldId: string; customFieldGroupId: string } | undefined {
+  const normalizedName = fieldName.trim().toLowerCase();
+  for (const group of definitions) {
+    if (group.kind === "base") continue;
+    const field = group.fields.find(
+      (candidate) => candidate.name.toLowerCase() === normalizedName
+    );
+    if (field) {
+      return { customFieldId: field.id, customFieldGroupId: group.id };
+    }
+  }
+  return undefined;
+}
+
+/**
  * Nest field definitions under their groups. Groups created from a base group
  * inherit the base group's fields (and its name when their own is null).
  */

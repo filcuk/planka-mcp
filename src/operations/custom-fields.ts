@@ -35,10 +35,45 @@ import {
 import {
   buildCustomFieldDefinitions,
   CustomFieldGroupDefinition,
+  findCustomFieldByName,
   resolveCustomFieldIds,
 } from "../lib/custom-fields.js";
 import { getCard } from "./cards.js";
 import { getBoard } from "./boards.js";
+
+/**
+ * Resolve a field name to group/field IDs for a card. GET /api/cards/:id only
+ * includes board-wide groups once the card has a value in them, so fall back
+ * to the board's definitions for fields that have never been set on this card.
+ */
+async function resolveCardCustomField(
+  cardId: string,
+  fieldName: string
+): Promise<{ customFieldId: string; customFieldGroupId: string }> {
+  const cardDetails = await getCard(cardId);
+
+  const fromCard = resolveCustomFieldIds(
+    fieldName,
+    cardDetails.customFieldGroups,
+    cardDetails.customFields,
+    cardDetails.customFieldValues
+  );
+  if (fromCard) return fromCard;
+
+  const board = await getBoard(cardDetails.card.boardId);
+  const fromBoard = findCustomFieldByName(
+    buildCustomFieldDefinitions(
+      board.customFieldGroups.filter(
+        (group) => !group.cardId || group.cardId === cardId
+      ),
+      board.customFields
+    ),
+    fieldName
+  );
+  if (fromBoard) return fromBoard;
+
+  throw new PlankaNotFoundError("Custom field", fieldName);
+}
 
 /**
  * Set a custom field value on a card by field name.
@@ -47,18 +82,10 @@ export async function setCustomFieldValue(
   input: SetCustomFieldValueInput
 ): Promise<CustomFieldValue> {
   const validated = SetCustomFieldValueSchema.parse(input);
-  const cardDetails = await getCard(validated.cardId);
-
-  const ids = resolveCustomFieldIds(
-    validated.fieldName,
-    cardDetails.customFieldGroups,
-    cardDetails.customFields,
-    cardDetails.customFieldValues
+  const ids = await resolveCardCustomField(
+    validated.cardId,
+    validated.fieldName
   );
-
-  if (!ids) {
-    throw new PlankaNotFoundError("Custom field", validated.fieldName);
-  }
 
   const response = await plankaClient.patch<unknown>(
     `/api/cards/${validated.cardId}/custom-field-values/customFieldGroupId:${ids.customFieldGroupId}:customFieldId:${ids.customFieldId}`,
@@ -76,18 +103,10 @@ export async function clearCustomFieldValue(
   input: ClearCustomFieldValueInput
 ): Promise<void> {
   const validated = ClearCustomFieldValueSchema.parse(input);
-  const cardDetails = await getCard(validated.cardId);
-
-  const ids = resolveCustomFieldIds(
-    validated.fieldName,
-    cardDetails.customFieldGroups,
-    cardDetails.customFields,
-    cardDetails.customFieldValues
+  const ids = await resolveCardCustomField(
+    validated.cardId,
+    validated.fieldName
   );
-
-  if (!ids) {
-    throw new PlankaNotFoundError("Custom field", validated.fieldName);
-  }
 
   await plankaClient.delete(
     `/api/cards/${validated.cardId}/custom-field-value/customFieldGroupId:${ids.customFieldGroupId}:customFieldId:${ids.customFieldId}`

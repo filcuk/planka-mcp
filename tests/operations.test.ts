@@ -39,6 +39,9 @@ import { modifyCustomFieldGroupsTool } from "../src/tools/custom-fields.js";
 import { modifyUsersTool } from "../src/tools/users.js";
 import { getProjectManagers } from "../src/operations/project-managers.js";
 import { getNotificationServices } from "../src/operations/admin.js";
+import { setCustomFieldValue } from "../src/operations/custom-fields.js";
+import { getWebhooksTool } from "../src/tools/admin.js";
+import { PlankaNotFoundError as NotFound } from "../src/errors.js";
 
 const listFixture = {
   id: "list-1",
@@ -568,5 +571,75 @@ describe("getNotificationServices", () => {
       "/api/projects/p1",
     ]);
     expect(services.map((service) => service.id)).toEqual(["s1"]);
+  });
+});
+
+describe("setCustomFieldValue board fallback", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPatch.mockReset();
+  });
+
+  it("resolves a board-wide field the card has no value for yet", async () => {
+    mockGet
+      .mockResolvedValueOnce({
+        item: cardFixture("c1", "Card", 65536),
+        included: { customFieldGroups: [], customFields: [], customFieldValues: [] },
+      })
+      .mockResolvedValueOnce({
+        item: { id: "board-1", projectId: "p1", name: "Board", position: 1, createdAt: "x" },
+        included: {
+          customFieldGroups: [
+            {
+              id: "g1",
+              boardId: "board-1",
+              cardId: null,
+              baseCustomFieldGroupId: null,
+              position: 65536,
+              name: "Group",
+              createdAt: "x",
+            },
+          ],
+          customFields: [
+            { id: "f1", customFieldGroupId: "g1", position: 65536, name: "Points", createdAt: "x" },
+          ],
+        },
+      });
+    mockPatch.mockResolvedValue({
+      item: {
+        id: "v1",
+        cardId: "c1",
+        customFieldGroupId: "g1",
+        customFieldId: "f1",
+        content: "5",
+        createdAt: "x",
+      },
+    });
+
+    await setCustomFieldValue({ cardId: "c1", fieldName: "points", content: "5" });
+
+    expect(mockGet.mock.calls.map((call) => call[0])).toEqual([
+      "/api/cards/c1",
+      "/api/boards/board-1",
+    ]);
+    expect(mockPatch).toHaveBeenCalledWith(
+      "/api/cards/c1/custom-field-values/customFieldGroupId:g1:customFieldId:f1",
+      { content: "5" }
+    );
+  });
+});
+
+describe("admin tool errors", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
+
+  it("explains 404 from instance-level endpoints as missing admin rights", async () => {
+    mockGet.mockRejectedValue(new NotFound("Resource", "GET /api/webhooks"));
+
+    const result = await getWebhooksTool.handler({});
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("requires an admin account");
   });
 });

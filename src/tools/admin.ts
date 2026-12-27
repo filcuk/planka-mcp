@@ -43,6 +43,29 @@ function handleError(error: unknown) {
   throw error;
 }
 
+const ADMIN_HINT =
+  "This requires an admin account. PLANKA answers 404 to non-admins on instance-level endpoints, so a 'not found' here usually means missing rights.";
+
+/**
+ * For instance-level endpoints (no resource ID in the path), PLANKA reports
+ * missing admin rights as 404 or 403. Add a hint so agents don't chase a
+ * non-existent resource.
+ */
+function handleAdminError(error: unknown) {
+  if (
+    error instanceof PlankaError &&
+    (error.status === 403 || error.status === 404)
+  ) {
+    return {
+      content: [
+        { type: "text" as const, text: `Error: ${error.message}. ${ADMIN_HINT}` },
+      ],
+      isError: true,
+    };
+  }
+  return handleError(error);
+}
+
 function errorResult(text: string) {
   return {
     content: [{ type: "text" as const, text: `Error: ${text}` }],
@@ -104,7 +127,7 @@ export const getWebhooksTool = defineTool(
           webhooks: webhooks.map(formatWebhook),
         });
       } catch (error) {
-        return handleError(error);
+        return handleAdminError(error);
       }
     },
   },
@@ -174,8 +197,12 @@ export const modifyWebhooksTool = defineTool(
         if (params.action === "create") {
           const parsed = CreateWebhookSchema.safeParse(fields);
           if (!parsed.success) return zodErrorResult(parsed.error);
-          const webhook = await createWebhook(parsed.data);
-          return jsonResult({ success: true, webhook: formatWebhook(webhook) });
+          try {
+            const webhook = await createWebhook(parsed.data);
+            return jsonResult({ success: true, webhook: formatWebhook(webhook) });
+          } catch (error) {
+            return handleAdminError(error);
+          }
         }
 
         if (params.action !== "update") {
@@ -395,7 +422,7 @@ export const getConfigTool = defineTool(
         const config = await getConfig();
         return jsonResult({ config: formatConfig(config) });
       } catch (error) {
-        return handleError(error);
+        return handleAdminError(error);
       }
     },
   },
@@ -473,7 +500,7 @@ export const modifyConfigTool = defineTool(
         const config = await updateConfig(parsed.data);
         return jsonResult({ success: true, config: formatConfig(config) });
       } catch (error) {
-        return handleError(error);
+        return handleAdminError(error);
       }
     },
   },
