@@ -31,6 +31,7 @@ import { sortList, moveListCards } from "../src/operations/lists.js";
 import { modifyListsTool } from "../src/tools/lists.js";
 import { duplicateCard, getCardView } from "../src/operations/cards.js";
 import { formatCardDetails } from "../src/lib/format-card.js";
+import { addCommentTool } from "../src/tools/comments.js";
 import { markCardNotificationsRead } from "../src/operations/notifications.js";
 import {
   createCustomField,
@@ -700,5 +701,74 @@ describe("getCardView custom field names", () => {
     const formatted = formatCardDetails(view) as { customFields: Array<{ name: string }> };
 
     expect(formatted.customFields.map((field) => field.name)).toEqual(["Points"]);
+  });
+});
+
+describe("planka_add_comment mentions", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPost.mockReset();
+  });
+
+  const commentResponse = (text: string) => ({
+    item: {
+      id: "cm1",
+      cardId: "c1",
+      userId: "u2",
+      text,
+      createdAt: "2024-01-01T00:00:00.000Z",
+      updatedAt: null,
+    },
+  });
+
+  it("skips the member lookup when there are no plain mentions", async () => {
+    mockPost.mockResolvedValue(commentResponse("plain text"));
+
+    await addCommentTool.handler({ cardId: "c1", text: "plain text" });
+
+    expect(mockGet).not.toHaveBeenCalled();
+    expect(mockPost).toHaveBeenCalledWith("/api/cards/c1/comments", {
+      text: "plain text",
+    });
+  });
+
+  it("converts @username via board members before posting", async () => {
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === "/api/cards/c1") return { item: cardFixture("c1", "Card", 65536) };
+      if (path === "/api/boards/board-1") {
+        return {
+          item: { id: "board-1", projectId: "p1", name: "Board", position: 1, createdAt: "x" },
+          included: {
+            users: [{ id: "u1", name: "Filip Kraus", username: "filip", createdAt: "x" }],
+            boardMemberships: [
+              {
+                id: "bm1",
+                boardId: "board-1",
+                userId: "u1",
+                role: "editor",
+                canComment: null,
+                createdAt: "x",
+              },
+            ],
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+    mockPost.mockResolvedValue(commentResponse("@[filip](u1) done"));
+
+    const result = await addCommentTool.handler({
+      cardId: "c1",
+      text: "@filip done, @nobody too",
+    });
+
+    expect(mockPost).toHaveBeenCalledWith("/api/cards/c1/comments", {
+      text: "@[filip](u1) done, @nobody too",
+    });
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.mentioned).toEqual([
+      { userId: "u1", username: "filip", name: "Filip Kraus" },
+    ]);
+    expect(payload.unresolvedMentions).toEqual(["@nobody"]);
   });
 });

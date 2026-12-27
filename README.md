@@ -241,9 +241,9 @@ npx planka-mcp-http
 
 | Tool | Description | Default |
 |------|-------------|---------|
-| `planka_add_comment` | Add a comment to a card | On |
-| `planka_get_comments` | Get comments on a card (authors included; optional `beforeId` cursor) | On |
-| `planka_modify_comment` | Update a comment | On |
+| `planka_add_comment` | Add a comment to a card; `@username` / `@Full Name` become real mentions | On |
+| `planka_get_comments` | Get comments on a card (authors and mentions included; optional `beforeId` cursor) | On |
+| `planka_modify_comment` | Update a comment (pass `cardId` to convert `@` mentions) | On |
 | `planka_delete_comment` | Delete a comment | Blocked |
 
 ### Notifications

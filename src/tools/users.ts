@@ -78,7 +78,7 @@ export const getUsersTool = defineTool("read", {
   name: "planka_get_users",
   description:
     "List PLANKA users (or get one by ID) to find user IDs for adding people to boards, assigning cards, or @mentions. " +
-    "Listing all users requires admin or project owner privileges; use planka_get_board_members for existing board members.",
+    "Listing all users requires admin or project owner privileges; use planka_get_board_members for existing board members. Mentions in comments only notify board members.",
   inputSchema: {
     type: "object" as const,
     properties: {
