@@ -135,6 +135,24 @@ describe("tool metadata", () => {
     }
   });
 
+  it("admin tools are all off by default", () => {
+    const names = [
+      "planka_get_webhooks",
+      "planka_modify_webhooks",
+      "planka_delete_webhook",
+      "planka_modify_notification_services",
+      "planka_delete_notification_service",
+      "planka_get_config",
+      "planka_modify_config",
+    ];
+    for (const name of names) {
+      const tool = allTools.find((t) => t.name === name);
+      expect(tool, name).toBeDefined();
+      expect(tool?.defaultEnabled, name).toBe(false);
+      if (name.includes("_delete_")) expect(tool?.category, name).toBe("delete");
+    }
+  });
+
   it("planka_get_users is a default-enabled read tool", () => {
     const tool = allTools.find((t) => t.name === "planka_get_users");
     expect(tool?.category).toBe("read");

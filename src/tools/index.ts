@@ -13,6 +13,7 @@ import { userTools } from "./users.js";
 import { attachmentTools } from "./attachments.js";
 import { customFieldTools } from "./custom-fields.js";
 import { discoveryTools } from "./discovery.js";
+import { adminTools } from "./admin.js";
 import { boardMembershipTools } from "./board-memberships.js";
 import { projectBoardTools } from "./projects-boards.js";
 import { projectManagerTools } from "./project-managers.js";
@@ -43,6 +44,7 @@ export const allTools: Tool[] = [
   ...attachmentTools,
   ...customFieldTools,
   ...discoveryTools,
+  ...adminTools,
 ];
 
 /**
@@ -98,3 +100,4 @@ export { boardMembershipTools } from "./board-memberships.js";
 export { attachmentTools } from "./attachments.js";
 export { customFieldTools } from "./custom-fields.js";
 export { discoveryTools } from "./discovery.js";
+export { adminTools } from "./admin.js";

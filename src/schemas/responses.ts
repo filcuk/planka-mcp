@@ -14,6 +14,9 @@ import {
   NotificationSchema,
   UserSchema,
   ProjectManagerSchema,
+  WebhookSchema,
+  NotificationServiceSchema,
+  ConfigSchema,
   CardLabelSchema,
   AttachmentSchema,
   CardMembershipSchema,
@@ -42,6 +45,17 @@ export const MultiItemResponse = <T extends z.ZodTypeAny>(itemSchema: T) =>
 export const UserResponse = SingleItemResponse(UserSchema);
 export const UsersResponse = MultiItemResponse(UserSchema);
 export const ProjectManagerResponse = SingleItemResponse(ProjectManagerSchema);
+export const WebhookResponse = SingleItemResponse(WebhookSchema);
+export const WebhooksResponse = MultiItemResponse(WebhookSchema);
+export const NotificationServiceResponse = SingleItemResponse(
+  NotificationServiceSchema
+);
+export const NotificationServicesIncludedSchema = z
+  .object({
+    notificationServices: z.array(NotificationServiceSchema).optional(),
+  })
+  .passthrough();
+export const ConfigResponse = SingleItemResponse(ConfigSchema);
 export const ProjectManagersIncludedSchema = z
   .object({
     projectManagers: z.array(ProjectManagerSchema).optional(),

@@ -10,6 +10,7 @@ import {
   StopwatchSchema,
   BoardRoleSchema,
   UserRoleSchema,
+  NotificationServiceFormatSchema,
 } from "./entities.js";
 
 // Card requests
@@ -472,3 +473,59 @@ export const UpdateUserCredentialsSchema = z.object({
   currentPassword: z.string().optional(),
 });
 export type UpdateUserCredentialsInput = z.input<typeof UpdateUserCredentialsSchema>;
+
+// Admin: webhooks, notification services, instance config
+const WebhookEventListSchema = z
+  .union([z.array(z.string().min(1)), z.string()])
+  .nullable()
+  .optional()
+  .transform((value) =>
+    Array.isArray(value) ? value.join(",") : value
+  )
+  .pipe(z.string().max(2048).nullable().optional());
+
+export const CreateWebhookSchema = z.object({
+  name: z.string().min(1).max(128),
+  url: z.string().url().max(2048),
+  accessToken: z.string().max(512).nullable().optional(),
+  events: WebhookEventListSchema,
+  excludedEvents: WebhookEventListSchema,
+});
+export type CreateWebhookInput = z.input<typeof CreateWebhookSchema>;
+
+export const UpdateWebhookSchema = z.object({
+  name: z.string().min(1).max(128).optional(),
+  url: z.string().url().max(2048).optional(),
+  accessToken: z.string().max(512).nullable().optional(),
+  events: WebhookEventListSchema,
+  excludedEvents: WebhookEventListSchema,
+});
+export type UpdateWebhookInput = z.input<typeof UpdateWebhookSchema>;
+
+export const CreateNotificationServiceSchema = z.object({
+  url: z.string().min(1).max(512),
+  format: NotificationServiceFormatSchema,
+});
+export type CreateNotificationServiceInput = z.input<
+  typeof CreateNotificationServiceSchema
+>;
+
+export const UpdateNotificationServiceSchema = z.object({
+  url: z.string().min(1).max(512).optional(),
+  format: NotificationServiceFormatSchema.optional(),
+});
+export type UpdateNotificationServiceInput = z.input<
+  typeof UpdateNotificationServiceSchema
+>;
+
+export const UpdateConfigSchema = z.object({
+  smtpHost: z.string().max(256).nullable().optional(),
+  smtpPort: z.number().int().min(0).max(65535).nullable().optional(),
+  smtpName: z.string().max(256).nullable().optional(),
+  smtpSecure: z.boolean().optional(),
+  smtpTlsRejectUnauthorized: z.boolean().optional(),
+  smtpUser: z.string().max(256).nullable().optional(),
+  smtpPassword: z.string().max(256).nullable().optional(),
+  smtpFrom: z.string().max(256).nullable().optional(),
+});
+export type UpdateConfigInput = z.input<typeof UpdateConfigSchema>;

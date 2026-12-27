@@ -14,7 +14,13 @@ import {
   UpdateBoardSchema,
   UpdateProjectSchema,
   CreateCustomFieldGroupSchema,
+  CreateWebhookSchema,
 } from "../src/schemas/requests.js";
+import {
+  formatConfig,
+  formatWebhook,
+  redactServiceUrl,
+} from "../src/lib/redact.js";
 import {
   BoardMembershipSchema,
   CardSchema,
@@ -278,6 +284,52 @@ describe("buildCustomFieldDefinitions", () => {
       name: "Template",
       fields: [{ id: "f2" }],
     });
+  });
+});
+
+describe("CreateWebhookSchema", () => {
+  it("joins event arrays into a comma-separated string", () => {
+    const parsed = CreateWebhookSchema.parse({
+      name: "Hook",
+      url: "https://example.com/hook",
+      events: ["cardCreate", "cardUpdate"],
+    });
+    expect(parsed.events).toBe("cardCreate,cardUpdate");
+  });
+
+  it("passes null through to clear events", () => {
+    const parsed = CreateWebhookSchema.parse({
+      name: "Hook",
+      url: "https://example.com/hook",
+      events: null,
+    });
+    expect(parsed.events).toBeNull();
+  });
+});
+
+describe("redaction", () => {
+  it("redacts notification service URLs", () => {
+    expect(redactServiceUrl("tgram://123456:SECRET/987654")).toBe("tgram://***7654");
+    expect(redactServiceUrl("mailto://a")).toBe("mailto://***");
+    expect(redactServiceUrl("not a url")).toBe("***");
+  });
+
+  it("never exposes webhook access tokens or the SMTP password", () => {
+    const webhook = formatWebhook({
+      id: "w1",
+      name: "Hook",
+      url: "https://example.com",
+      accessToken: "tok-secret",
+      events: ["cardCreate"],
+      excludedEvents: "userCreate, userUpdate",
+    });
+    expect(JSON.stringify(webhook)).not.toContain("tok-secret");
+    expect(webhook.hasAccessToken).toBe(true);
+    expect(webhook.excludedEvents).toEqual(["userCreate", "userUpdate"]);
+
+    const config = formatConfig({ smtpHost: "smtp", smtpPassword: "pw-secret" });
+    expect(JSON.stringify(config)).not.toContain("pw-secret");
+    expect(config.hasSmtpPassword).toBe(true);
   });
 });
 

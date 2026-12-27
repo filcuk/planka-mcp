@@ -112,6 +112,52 @@ export const ProjectManagerSchema = z.object({
 });
 export type ProjectManager = z.infer<typeof ProjectManagerSchema>;
 
+// Admin: webhooks, notification services, instance config
+// Swagger documents events as arrays in responses but comma-separated strings in requests.
+const WebhookEventsSchema = z.union([z.array(z.string()), z.string()]).nullable().optional();
+
+export const WebhookSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+  accessToken: z.string().nullable().optional(),
+  events: WebhookEventsSchema,
+  excludedEvents: WebhookEventsSchema,
+  createdAt: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+export type Webhook = z.infer<typeof WebhookSchema>;
+
+export const NotificationServiceFormatSchema = z.enum(["text", "markdown", "html"]);
+
+export const NotificationServiceSchema = z.object({
+  id: z.string(),
+  userId: z.string().nullable().optional(),
+  boardId: z.string().nullable().optional(),
+  url: z.string(),
+  format: looseEnum(NotificationServiceFormatSchema),
+  createdAt: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+export type NotificationService = z.infer<typeof NotificationServiceSchema>;
+
+export const ConfigSchema = z
+  .object({
+    id: z.string().optional(),
+    smtpHost: z.string().nullable().optional(),
+    smtpPort: z.number().nullable().optional(),
+    smtpName: z.string().nullable().optional(),
+    smtpSecure: z.boolean().nullable().optional(),
+    smtpTlsRejectUnauthorized: z.boolean().nullable().optional(),
+    smtpUser: z.string().nullable().optional(),
+    smtpPassword: z.string().nullable().optional(),
+    smtpFrom: z.string().nullable().optional(),
+    createdAt: z.string().nullable().optional(),
+    updatedAt: z.string().nullable().optional(),
+  })
+  .passthrough();
+export type Config = z.infer<typeof ConfigSchema>;
+
 // Project schema
 export const ProjectSchema = z.object({
   id: z.string(),

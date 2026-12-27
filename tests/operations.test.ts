@@ -38,6 +38,7 @@ import {
 import { modifyCustomFieldGroupsTool } from "../src/tools/custom-fields.js";
 import { modifyUsersTool } from "../src/tools/users.js";
 import { getProjectManagers } from "../src/operations/project-managers.js";
+import { getNotificationServices } from "../src/operations/admin.js";
 
 const listFixture = {
   id: "list-1",
@@ -537,5 +538,35 @@ describe("getProjectManagers", () => {
     expect(managers).toEqual([
       { projectManagerId: "pm1", userId: "u1", name: "Jane", username: "jane" },
     ]);
+  });
+});
+
+describe("getNotificationServices", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
+
+  it("resolves a board's project and filters services to that board", async () => {
+    mockGet
+      .mockResolvedValueOnce({
+        item: { id: "b1", projectId: "p1", name: "Board", position: 1, createdAt: "x" },
+      })
+      .mockResolvedValueOnce({
+        item: { id: "p1", name: "Project", createdAt: "x" },
+        included: {
+          notificationServices: [
+            { id: "s1", boardId: "b1", userId: null, url: "slack://a/b/c", format: "markdown" },
+            { id: "s2", boardId: "b2", userId: null, url: "slack://d/e/f", format: "text" },
+          ],
+        },
+      });
+
+    const services = await getNotificationServices({ boardId: "b1" });
+
+    expect(mockGet.mock.calls.map((call) => call[0])).toEqual([
+      "/api/boards/b1",
+      "/api/projects/p1",
+    ]);
+    expect(services.map((service) => service.id)).toEqual(["s1"]);
   });
 });

@@ -10,7 +10,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Optimized** for agent workflows: combined operations, sensible defaults
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
-- **52 tools** covering cards, tasks, labels, comments, lists, notifications, members, users, attachments, custom fields, projects, boards, and discovery
+- **59 tools** covering cards, tasks, labels, comments, lists, notifications, members, users, attachments, custom fields, projects, boards, discovery, and admin (webhooks, notification services, SMTP config)
 - Includes example agent rules
 
 ## Setup
@@ -97,15 +97,22 @@ To rotate or revoke a key, use the same user management UI or update the user vi
         "planka_delete_custom_field_group",
         "planka_delete_label",
         "planka_delete_list",
+        "planka_delete_notification_service",
         "planka_delete_project",
         "planka_delete_project_manager",
         "planka_delete_task",
         "planka_delete_task_list",
         "planka_delete_user",
+        "planka_delete_webhook",
+        "planka_get_config",
+        "planka_get_webhooks",
         "planka_modify_boards",
+        "planka_modify_config",
+        "planka_modify_notification_services",
         "planka_modify_project_managers",
         "planka_modify_projects",
         "planka_modify_users",
+        "planka_modify_webhooks",
         "planka_remove_card_labels",
         "planka_remove_card_members"
       ]
@@ -292,6 +299,20 @@ npx planka-mcp-http
 | Tool | Description | Default |
 |------|-------------|---------|
 | `planka_get_actions` | Get activity history for a board or card | On |
+
+### Admin
+
+Off by default. Secrets (webhook access tokens, SMTP password, notification service URLs) are never echoed back.
+
+| Tool | Description | Default |
+|------|-------------|---------|
+| `planka_get_webhooks` | List instance webhooks | Off |
+| `planka_modify_webhooks` | Create or update instance webhooks | Off |
+| `planka_delete_webhook` | Delete a webhook | Blocked |
+| `planka_modify_notification_services` | List, create, update, or test board/user notification services | Off |
+| `planka_delete_notification_service` | Delete a notification service | Blocked |
+| `planka_get_config` | Get instance SMTP configuration | Off |
+| `planka_modify_config` | Update SMTP settings or send a test email | Off |
 
 ## Examples
 
