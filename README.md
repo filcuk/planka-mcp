@@ -10,7 +10,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Optimized** for agent workflows: combined operations, sensible defaults
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
-- **40 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
+- **41 tools** covering cards, tasks, labels, comments, lists, notifications, members, attachments, custom fields, projects, boards, and discovery
 - Includes example agent rules
 
 ## Setup
@@ -248,6 +248,7 @@ npx planka-mcp-http
 | Tool | Description | Default |
 |------|-------------|---------|
 | `planka_get_board_members` | List board members with roles and membership IDs | On |
+| `planka_get_users` | List or search users (admin/project owner), or get one by ID / `me` | On |
 | `planka_add_card_members` | Add users to a card | On |
 | `planka_modify_board_members` | Add or update board memberships | On |
 | `planka_remove_card_members` | Remove users from a card | Blocked |

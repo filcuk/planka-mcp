@@ -117,7 +117,7 @@ export async function getBoardMembers(
     return {
       id: membership.userId,
       name: user?.name ?? membership.userId,
-      username: user?.username,
+      username: user?.username ?? undefined,
       boardMembershipId: membership.id,
       role: membership.role,
       canComment: membership.canComment,

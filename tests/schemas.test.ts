@@ -18,8 +18,10 @@ import {
   BoardMembershipSchema,
   CardSchema,
   StopwatchSchema,
+  UserSchema,
 } from "../src/schemas/entities.js";
 import { resolveCustomFieldIds } from "../src/lib/custom-fields.js";
+import { filterUsers } from "../src/operations/users.js";
 import {
   buildAttachmentDownloadPath,
   getAttachmentFilename,
@@ -191,6 +193,54 @@ describe("UpdateProjectSchema", () => {
     expect(() =>
       UpdateProjectSchema.parse({ backgroundGradient: "neon-pink" })
     ).toThrow();
+  });
+});
+
+describe("UserSchema", () => {
+  it("accepts null email/username for non-admin views", () => {
+    const parsed = UserSchema.parse({
+      id: "user-1",
+      name: "Jane",
+      email: null,
+      username: null,
+      role: "boardUser",
+      organization: null,
+      isDeactivated: false,
+      avatarUrl: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: null,
+    });
+    expect(parsed.email).toBeNull();
+    expect(parsed.role).toBe("boardUser");
+  });
+
+  it("tolerates unknown roles", () => {
+    const parsed = UserSchema.parse({
+      id: "user-1",
+      name: "Jane",
+      role: "superUser",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+    expect(parsed.role).toBe("superUser");
+  });
+});
+
+describe("filterUsers", () => {
+  const users = [
+    { id: "1", name: "Jane Doe", username: "jdoe", email: "jane@example.com", createdAt: "x" },
+    { id: "2", name: "Bob", username: null, email: null, createdAt: "x" },
+  ];
+
+  it("returns everyone without a search term", () => {
+    expect(filterUsers(users)).toHaveLength(2);
+    expect(filterUsers(users, "  ")).toHaveLength(2);
+  });
+
+  it("matches name, username, and email case-insensitively", () => {
+    expect(filterUsers(users, "JANE").map((u) => u.id)).toEqual(["1"]);
+    expect(filterUsers(users, "jdo").map((u) => u.id)).toEqual(["1"]);
+    expect(filterUsers(users, "example.com").map((u) => u.id)).toEqual(["1"]);
+    expect(filterUsers(users, "bob").map((u) => u.id)).toEqual(["2"]);
   });
 });
 

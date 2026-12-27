@@ -9,6 +9,7 @@ import { commentTools } from "./comments.js";
 import { notificationTools } from "./notifications.js";
 import { listTools } from "./lists.js";
 import { membershipTools } from "./memberships.js";
+import { userTools } from "./users.js";
 import { attachmentTools } from "./attachments.js";
 import { customFieldTools } from "./custom-fields.js";
 import { discoveryTools } from "./discovery.js";
@@ -35,6 +36,7 @@ export const allTools: Tool[] = [
   ...notificationTools,
   ...listTools,
   ...membershipTools,
+  ...userTools,
   ...boardMembershipTools,
   ...attachmentTools,
   ...customFieldTools,
@@ -88,6 +90,7 @@ export { commentTools } from "./comments.js";
 export { notificationTools } from "./notifications.js";
 export { listTools } from "./lists.js";
 export { membershipTools } from "./memberships.js";
+export { userTools } from "./users.js";
 export { boardMembershipTools } from "./board-memberships.js";
 export { attachmentTools } from "./attachments.js";
 export { customFieldTools } from "./custom-fields.js";

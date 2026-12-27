@@ -82,11 +82,17 @@ export const LabelColorSchema = z.enum([
 export type LabelColor = z.infer<typeof LabelColorSchema>;
 
 // User schema
+export const UserRoleSchema = z.enum(["admin", "projectOwner", "boardUser"]);
+
 export const UserSchema = z.object({
   id: z.string(),
-  email: z.string().email().optional(),
-  username: z.string().optional(),
+  // Email/username are only returned to admins or for the current user.
+  email: z.string().email().nullable().optional(),
+  username: z.string().nullable().optional(),
   name: z.string(),
+  role: looseEnum(UserRoleSchema).nullable().optional(),
+  organization: z.string().nullable().optional(),
+  isDeactivated: z.boolean().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),

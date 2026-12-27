@@ -37,6 +37,9 @@ export const MultiItemResponse = <T extends z.ZodTypeAny>(itemSchema: T) =>
   });
 
 // Specific response types
+export const UserResponse = SingleItemResponse(UserSchema);
+export const UsersResponse = MultiItemResponse(UserSchema);
+
 export const ProjectResponse = SingleItemResponse(ProjectSchema);
 export const ProjectsResponse = MultiItemResponse(ProjectSchema);
 

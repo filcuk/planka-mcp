@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, afterEach } from "vitest";
 import { allTools, getToolDefinitions, resolveToolCall } from "../src/tools/index.js";
 import {
@@ -87,6 +88,22 @@ describe("tool metadata", () => {
     const disabled = getDefaultDisabledToolNames(allTools);
     const fromMetadata = allTools.filter((tool) => !tool.defaultEnabled);
     expect(disabled.length).toBe(fromMetadata.length);
+  });
+
+  it("README disabledTools block matches default-disabled tools", () => {
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const block = readme.match(/"disabledTools": \[([\s\S]*?)\]/);
+    expect(block).not.toBeNull();
+    const listed = [...block![1].matchAll(/"(planka_[a-z_]+)"/g)].map(
+      (match) => match[1]
+    );
+    expect(listed).toEqual(getDefaultDisabledToolNames(allTools));
+  });
+
+  it("planka_get_users is a default-enabled read tool", () => {
+    const tool = allTools.find((t) => t.name === "planka_get_users");
+    expect(tool?.category).toBe("read");
+    expect(tool?.defaultEnabled).toBe(true);
   });
 
   it("default-disabled names are sorted and unique", () => {
