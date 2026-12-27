@@ -1004,6 +1004,23 @@ function validateConfig(): void {
 3. **Don't use `any`**: Use `unknown` and narrow with type guards
 4. **Don't iterate all boards to find cards**: Use the included data in responses
 
+### Agent Conventions
+
+These address mistakes agents keep making, so users don't need per-project agent rules for them:
+
+- **Mentions** (`src/lib/mentions.ts`, `src/operations/mentions.ts`): PLANKA only notifies users for `@[label](userId)` markup (upstream `server/utils/mentions.js`). Comment text is rewritten from `@username` / `@Full Name`, longest match first, against the card's board members. Code, emails, and existing markup are left alone. Board members are fetched only when the text contains a plain `@`. `planka_modify_comment` needs `cardId`, because PLANKA has no endpoint to look up a single comment.
+- **Notification awareness** (`src/lib/notification-hints.ts`): MCP servers can't push work to an idle agent. Instead:
+  - `SERVER_INSTRUCTIONS` asks agents to check notifications;
+  - successful tool results get a trailing unread notice;
+  - unread state is cached per process (default 60 seconds) behind one shared in-flight request, so normal use adds at most one `GET /api/notifications` per window;
+  - the notification tools reset the cache;
+  - errors never surface.
+- **Assignees** (`src/operations/assignees.ts`): `POST /task-lists/:id/tasks` doesn't accept `assigneeUserId`, so assigned tasks get a follow-up `PATCH /tasks/:id`. Numeric IDs skip the member lookup. Every assignee is resolved before any task or card is created.
+- **Labels** (`src/lib/labels.ts`):
+  - Names are compared after lowercasing and stripping non-alphanumerics, both for resolving name references and for duplicate detection on create.
+  - New labels without a position get the last label's position + 65536.
+  - Cards created without labels get a hint listing the board's labels. Labels stay optional.
+
 ### Tool Defaults and Admin Tools
 
 Every tool falls into one of three default states, kept in sync with the README `disabledTools` block (enforced by `tests/tool-policy.test.ts`):

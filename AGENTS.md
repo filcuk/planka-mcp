@@ -60,7 +60,9 @@ Tool design conventions:
 
 - Prefer one combined tool over several narrow ones. Modify tools take an `action` parameter (`"create" | "update"`) instead of shipping separate create/update tools.
 - Keep handlers total: return `{ content: [...], isError: true }` for user-fixable problems rather than throwing.
-- Return JSON via `JSON.stringify(payload, null, 2)` inside a single text content block.
+- Return JSON via `JSON.stringify(payload, null, 2)` inside a single text content block. The server may append a second text block with an unread-notification notice (`src/lib/notification-hints.ts`); never put tool output in it or rely on it being there.
+- Accept human references where agents naturally use them: people via `matchMember` (`src/lib/mentions.ts`), labels via `resolveLabelRefs` (`src/lib/labels.ts`). Resolve and validate before creating anything, and report what could not be resolved instead of dropping it silently.
+- When you change agent-facing behaviour, update `SERVER_INSTRUCTIONS` in `src/server.ts`; a test checks that every tool it names exists.
 - Tool names are `planka_*` and snake_case.
 
 ## Safety model

@@ -8,6 +8,7 @@ Forked from [gogogadgetbytes/planka-mcp](https://github.com/gogogadgetbytes/plan
 - **Most complete** v2 API support (v2.0.1)
 - **Type-safe** with Zod validation
 - **Optimized** for agent workflows: combined operations, sensible defaults
+- **Agent-friendly conventions built in**: `@username` mentions that actually notify, unread-notification notices on tool results, task assignees and label names resolved for you
 - **Safe-by-default**: risky tools are disabled in the default MCP client config and delete tools are blocked server-side
 - **API key authentication** by default, with email/password fallback and automatic terms acceptance on first credential login
 - **59 tools** covering cards, tasks, labels, comments, lists, notifications, members, users, attachments, custom fields, projects, boards, discovery, and admin (webhooks, notification services, SMTP config)
@@ -185,6 +186,15 @@ export PLANKA_API_KEY=your-api-key
 export MCP_AUTH_TOKEN=your-mcp-auth-token
 npx planka-mcp-http
 ```
+
+## Agent conventions
+
+The server handles a few things agents usually get wrong, so you need fewer agent rules:
+
+- **Mentions**: write `@username` or `@Full Name` in `planka_add_comment`. It is converted to PLANKA's `@[username](userId)` mention format so the person is notified (board members only). Names that can't be matched are reported back as `unresolvedMentions`.
+- **Notifications**: the server sends instructions telling agents to check and act on notifications. While any are unread, successful tool results get a one-line notice (for example `Planka: 2 unread notifications (mention by Filip on "Card X", ...)`), cached for 60 seconds. Set `PLANKA_NOTIFICATION_HINTS=false` to turn it off. Agents only see the notice on their next Planka tool call; to react while idle, use a client-side schedule or loop.
+- **Assignees**: tasks accept `{ name, assignee: "@username" }` in `planka_create_tasks` and `planka_create_card`, and `planka_update_task` takes `assignee`.
+- **Labels**: label names are accepted wherever label IDs are. New labels are added after the last one, and creating a near-duplicate (`Bug` vs `bug!`) returns the existing label. Cards created without labels get a hint listing the board's labels.
 
 ## Available Tools
 

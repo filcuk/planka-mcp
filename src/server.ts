@@ -12,7 +12,7 @@ import { CONFIG_HELP_TEXT } from "./config/client-config.js";
 import { appendNotificationHint } from "./lib/notification-hints.js";
 
 export const SERVER_NAME = "planka-mcp";
-export const SERVER_VERSION = "1.6.0";
+export const SERVER_VERSION = "1.7.0";
 
 /**
  * Sent to clients on initialize; most clients add it to the agent's prompt.
